@@ -59,8 +59,11 @@ async function testBlock(block) {
 
     let available = false;
     for (let attempt = 0; attempt < 60 && api.exitCode === null; attempt++) {
-      const response = await fetch(apiOrigin + "/api/v1/health/database", { signal: AbortSignal.timeout(1000) }).catch(() => null);
-      if (response?.ok && (await response.json()).status === "available") {
+      // La respuesta puede agotar el tiempo al leer su cuerpo mientras arranca la API.
+      const ready = await fetch(apiOrigin + "/api/v1/health/database", { signal: AbortSignal.timeout(2500) })
+        .then(async (response) => response.ok && (await response.json()).status === "available")
+        .catch(() => false);
+      if (ready) {
         available = true;
         break;
       }
