@@ -9,6 +9,8 @@ import type { BusinessProfile } from "./models";
 import { BusinessProtection } from "../security/BusinessRemoval";
 import { BusinessOperatingSettings, IndustrySettings } from "./BusinessOperatingSettings";
 import type { BusinessView } from "./BusinessWorkspace";
+import { InstallAppCard } from "./InstallAppCard";
+import { TeamPanel } from "./TeamPanel";
 
 export function BusinessSettings({ profile, industry, openPlan, onRemoved, accountControls, navigate, settingsError, refreshSettings }: {
   profile: BusinessProfile;
@@ -77,6 +79,8 @@ export function BusinessSettings({ profile, industry, openPlan, onRemoved, accou
         <Card><h2>Reglas de operación</h2><Alert>Esta versión del servidor aún no admite estas preferencias.</Alert></Card>}
       <IndustrySettings industry={profile.industry} navigate={navigate} />
     </div>
+    <TeamPanel business={profile.id} />
+    <InstallAppCard />
     <Card>{accountControls}</Card>
     <BusinessProtection profile={profile} onRemoved={onRemoved} />
   </div>;

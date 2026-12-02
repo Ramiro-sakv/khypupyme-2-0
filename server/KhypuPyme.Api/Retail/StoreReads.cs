@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Linq.Expressions;
+using System.Numerics;
 using KhypuPyme.Api.Commerce;
 using KhypuPyme.Api.Persistence;
 using KhypuPyme.Api.Timber;
@@ -28,6 +30,35 @@ internal sealed class StoreReads(KhypuPymeDbContext db, TimeProvider clock)
             x.Brand == null ? null : new CosmeticProfile(x.Brand, x.Presentation!, x.Tone, x.AfterOpeningMonths),
             SpecialtyProfiles.Read(x), x.IsService));
     }
+
+    // Valora el saldo vendible a precio de catálogo. Solo consulta las medidas de madera de la página actual.
+    public async Task<ProductInfo[]> WithInventoryValuesAsync(ProductInfo[] products, CancellationToken ct)
+    {
+        var timberIds = products.Where(p => p.Active && p.Timber is not null && p.Stock > 0).Select(p => p.Id).ToArray();
+        // PostgreSQL suma los productos de dimensiones sin pérdida de precisión. El texto conserva enteros mayores que decimal.
+        var totals = timberIds.Length == 0 ? [] : await db.Database.SqlQuery<TimberVolumeByLength>($"""
+            SELECT "ProductId", "LengthMicros",
+                SUM("LengthMicros"::numeric * "ThicknessMicros" * "WidthMicros" * "Stock")::text AS "Volume"
+            FROM khypupyme.timber_stock
+            WHERE "ProductId" = ANY({timberIds}) AND "Stock" > 0
+            GROUP BY "ProductId", "LengthMicros"
+            """).ToArrayAsync(ct);
+        var volumes = totals.ToLookup(row => row.ProductId);
+        return products.Select(p =>
+        {
+            if (p.IsService) return p;
+            var estimate = !p.Active ? BigInteger.Zero : p.Timber is { } rates
+                ? TimberMeasures.Value(volumes[p.Id].Aggregate(BigInteger.Zero, (sum, row) =>
+                    sum + BigInteger.Parse(row.Volume, CultureInfo.InvariantCulture) *
+                    TimberMeasures.Rate(row.LengthMicros, rates.SuperShortMinor, rates.ShortMinor, rates.LongMinor)))
+                : p.Retail is { } profile
+                    ? RetailMeasures.Value(p.PriceMinor, p.SellableStock ?? 0m, RetailMeasures.Factor(profile.Unit, profile, buying: false))
+                    : (BigInteger)p.PriceMinor * p.Stock;
+            return p with { EstimatedSaleMinor = estimate.ToString(CultureInfo.InvariantCulture) };
+        }).ToArray();
+    }
+
+    private sealed record TimberVolumeByLength(Guid ProductId, long LengthMicros, string Volume);
 
     // Busca el código exacto normalizado de una ficha activa. Este es el recorrido que utiliza el lector de códigos.
     public Task<ProductInfo?> CodeAsync(string? code, CancellationToken ct)

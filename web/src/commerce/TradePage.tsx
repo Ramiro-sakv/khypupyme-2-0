@@ -5,45 +5,36 @@ import { get } from "../api/client";
 import { Alert, Button, Card, DataTable, EmptyState, TextField } from "../ui/Primitives";
 import { Icon } from "../ui/Icon";
 import { TradeHelp } from "../businesses/BusinessHelp";
-import { ReviewDock } from "../ui/ReviewDock";
-import { CustomerEditor } from "./CatalogPage";
+import type { FormEvent } from "react";
+import { TradeReview } from "./TradeReview";
+import { prepareTradeCart } from "./tradeCart";
+import type { TradeDraft, TradeKind, TradeLine } from "./tradeCart";
 import { OperationHeading } from "./OperationHeading";
 import { HistoryPage } from "./Documents";
 import type { OperatingPolicy } from "../businesses/models";
 import { useCommerce, useCommerceData } from "./CommerceContext";
-import { CommerceHeading, LoadFeedback, NoRecords, Pages, PaymentField, SearchForm, useCommercialForm } from "./CommerceUi";
-import { bob, editableMoney, moneyLimit, parseMoney } from "./models";
-import type { CommandLine, Customer, EntryDocument, Page, Product } from "./models";
+import { CommerceHeading, LoadFeedback, NoRecords, Pages, SearchForm, useCommercialForm } from "./CommerceUi";
+import { bob, editableMoney } from "./models";
+import type { CommandLine, EntryDocument, Page, Product } from "./models";
 import { useDraft } from "./useDraft";
 import { TimberFields } from "../timber/TimberFields";
 import { displayMeasure, timberRate, unitsOf } from "../timber/measures";
-import type { Capture, Rates, TimberUnits } from "../timber/measures";
-import { prepareTimber, stockKey } from "../timber/trade";
+import type { TimberUnits } from "../timber/measures";
+import { stockKey } from "../timber/trade";
 import { StockFeedback, useStockCheck } from "./stock";
-import type { StockLine } from "./stock";
 import { BarcodeField, MeasuredFields, SerialPicker, VariantMatrix, equivalence } from "../retail/TradeFields";
-import { measurePreview, productAvailability, seriesFromText, unitLabels } from "../retail/measures";
-import type { Measure } from "../retail/measures";
-import { ContainerFields, prepareContainerMoves, useContainerBalances } from "../retail/Containers";
-import type { ContainerDraft } from "../retail/Containers";
+import { productAvailability, unitLabels } from "../retail/measures";
+import { prepareContainerMoves, useContainerBalances } from "../retail/Containers";
 import { PetLotField } from "../retail/PetLots";
 import { CompatibilityFilter, emptyVehicle, searchLabel, SpecialtySummary, vehicleQuery } from "../retail/SpecialtyFields";
-import { PrintingFields, previewPrinting } from "../retail/PrintingFields";
-import type { PrintDraft } from "../retail/PrintingFields";
-import { TileFields, tilePreview } from "../retail/MaterialFields";
-import type { TileRequest } from "../retail/MaterialFields";
+import { PrintingFields } from "../retail/PrintingFields";
+import { TileFields } from "../retail/MaterialFields";
 import type { Work } from "../services/work";
 
-export type TradeKind = "sale" | "purchase" | "quote" | "stock-in";
-type Line = { id: string; key?: string; name: string; quantity: string; priceMinor: number; cost: string; timberCostUnit?: "board-foot"; timber?: Capture; rates?: Rates; manualPrice?: string;
-  measure?: Omit<Measure, "quantity">; series?: string; printing?: PrintDraft; tile?: TileRequest };
-type TradeDraft = {
-  lines: Line[]; customer?: { id: string; name: string }; discount: string; note: string; method: string; quote?: string;
-  containers?: ContainerDraft;
-};
+export type { TradeKind } from "./tradeCart";
+
 // Estos valores son el punto de partida de un carrito nuevo. Si ya existe un borrador para ese contexto, useDraft restaura sus datos.
 function blankDraft(method = "cash"): TradeDraft { return { lines: [], discount: "0", method, note: "" }; }
-const emptyTile: TileRequest = { area: null, waste: null, tone: null, caliber: null };
 const titles: Record<TradeKind, string> = { sale: "Venta nueva", purchase: "Compra nueva", quote: "Cotización nueva", "stock-in": "Entrada manual de inventario" };
 const label: Record<TradeKind, string> = { sale: "venta", purchase: "compra", quote: "cotización", "stock-in": "entrada" };
 
@@ -58,7 +49,8 @@ export function TradePage({ kind, proposal, dismissProposal, onHistory, units = 
 }) {
   // El espacio de trabajo identifica la cuenta, el negocio y la ruta de su API.
   const workspace = useCommerce();
-  const initialDraft = blankDraft(policy?.defaultPayment);
+  const warehousePayment = workspace.staffRole === "warehouse" && kind === "purchase";
+  const initialDraft = blankDraft(warehousePayment ? "transfer" : policy?.defaultPayment);
   // La clave separa cada borrador por negocio, tipo de operación y trabajo vinculado.
   const draftKey = workspace.scope + ":" + kind + (work ? ":work:" + work.id : "");
   const { value, update: saveDraft, ready, error, flush, reload } = useDraft(draftKey, work ? { ...initialDraft, note: work.title,
@@ -105,48 +97,8 @@ export function TradePage({ kind, proposal, dismissProposal, onHistory, units = 
     if (confirmation?.draft?.key === draftKey) void reload();
   }, [confirmation, draftKey, reload]);
 
-  // Los importes preparados para la API van en centavos de boliviano.
-  const discount = isPurchase ? 0 : parseMoney(value.discount);
-  // En madera, cada grupo puede producir varias líneas, una por medida capturada.
-  const timberLines = value.lines.flatMap((line) => line.timber ? [{ ...line, timber: line.timber }] : []);
-  const timber = prepareTimber(timberLines, current.data, isPurchase);
-  // Transforma lo escrito en datos comerciales. Una línea puede venir de piezas, dimensiones, una lista de series o caras de impresión.
-  const lines = value.lines.filter((line) => !line.timber).map((line) => {
-    const product = current.data?.[line.id];
-    const serials = line.series === undefined ? undefined : seriesFromText(line.series);
-    const printing = previewPrinting(line.printing);
-    const quantity = printing?.faces ?? serials?.length ?? Number(line.quantity);
-    const tile = product?.specialty?.material?.tile;
-    const tileRequest = !isPurchase && tile ? line.tile ?? emptyTile : undefined;
-    const estimate = tile && tileRequest && line.measure && product?.retail ?
-      tilePreview(tile, tileRequest, line.measure.unit, product.retail.boxSize) : null;
-    const tileIncomplete = !!tileRequest && ((!estimate && !!(tileRequest.area?.trim() || tileRequest.waste?.trim())) ||
-      (tile?.tone ?? "") !== (tileRequest.tone ?? "") || (tile?.caliber ?? "") !== (tileRequest.caliber ?? ""));
-    const measure = line.measure && { ...line.measure, quantity: estimate ? String(estimate.quantity) : line.quantity.trim(),
-      lot: line.measure.lot?.trim() || undefined };
-    const validQuantity = (serials ? quantity <= 100 && new Set(serials.map((serial) => serial.toUpperCase())).size === quantity &&
-      serials.every((serial) => serial.length <= 80) && (!value.quote || quantity === Number(line.quantity)) : /^\d+$/.test(line.quantity)) &&
-      quantity >= 1 && quantity <= 1_000_000;
-    const unitMinor = isPurchase ? parseMoney(line.cost) : line.priceMinor;
-    const measured = measure && product?.retail ?
-      measurePreview(measure.quantity, measure.unit, product.retail, isPurchase, unitMinor, measure.loose, mixed, !!tile) : undefined;
-    const subtotal = line.printing ? !isPurchase && printing && unitMinor !== null && printing.faces * unitMinor <= moneyLimit ? printing.faces * unitMinor : null :
-      measure ? tileIncomplete || (isPurchase && product?.retail?.trackLots && !measure.lot) ? null : measured?.subtotal ?? null :
-      validQuantity && unitMinor !== null && quantity * unitMinor <= moneyLimit ? quantity * unitMinor : null;
-    const requested = line.printing || product?.isService ? undefined : measure ? measured?.base : validQuantity ? quantity : undefined;
-    return {
-      line, product, quantity, unitMinor, subtotal, measure, serials, requested, printing, tile, tileRequest, tileIncomplete,
-      changed: !isPurchase && product !== undefined && product.priceMinor !== line.priceMinor,
-    };
-  });
-  // La vista previa necesita identificar la cantidad, la medida, el lote o la serie.
-  const stockLines: StockLine[] = [
-    ...(!isPurchase ? timber.commands.map(({ productId, quantity, timber }) => ({ productId, quantity, timber })) : []),
-    ...lines.flatMap(({ line, product, serials, measure, quantity, requested, tileRequest, tileIncomplete }): StockLine[] =>
-      product?.active && (isPurchase ? !!serials?.length : requested !== undefined && !tileIncomplete) &&
-        (!serials || serials.every((serial) => serial.length <= 80))
-        ? [{ productId: line.id, quantity: measure ? 1 : quantity, measure, serials, tile: tileRequest }] : []),
-  ];
+  const preparedCart = prepareTradeCart(value, current.data, isPurchase, mixed);
+  const { discount, timber, timberLines, lines, stockLines, invalidSeries, duplicateLots, gross, commercialGroups, limitReached, total, catalogChanged } = preparedCart;
   const stockCheck = useStockCheck(stockLines, isPurchase, quote, stockVersion);
 
   // Una línea queda bloqueada si faltan unidades o la API informa otro impedimento.
@@ -157,28 +109,8 @@ export function TradePage({ kind, proposal, dismissProposal, onHistory, units = 
     ? [[stockKey(row.productId, row.timber), row.available] as const] : []));
   const stockByProduct = new Map(stockCheck.checks?.flatMap((row) => !row.timber && !row.serial
     ? [[row.productId + (row.lot ? ":" + row.lot : ""), row] as const] : []));
-  const scopedSeries = lines.flatMap((row) => row.serials?.map((serial) => serial.toUpperCase()) ?? []);
-  const invalidSeries = scopedSeries.length > 100 || new Set(scopedSeries).size !== scopedSeries.length;
-  const lotKeys = lines.flatMap((row) => row.measure?.lot ? [row.line.id + ":" + row.measure.lot.toUpperCase()] : []);
-  const duplicateLots = isPurchase && new Set(lotKeys).size !== lotKeys.length;
-  // Suma las líneas normales a los subtotales de madera.
-  const gross = lines.reduce((sum, item) => sum + (item.subtotal ?? 0), timber.gross);
-  const distinctGroups = new Set(timber.commands.map((row) => [row.productId, row.timber.lengthMicros, row.timber.thicknessMicros].join(":")));
-  const commercialGroups = new Set(lines.map((row) => row.line.id)).size + distinctGroups.size;
-  const limitReached = commercialGroups > 20 || timber.commands.length + lines.length > 100;
-  // null significa que el importe sigue pendiente de completar o corregir.
-  const total = value.lines.length > 0 &&
-    lines.every((item) => item.subtotal !== null) &&
-    timber.groups.every((group) => group.total !== null) &&
-    !limitReached && !timber.problem && !invalidSeries && !duplicateLots &&
-    gross <= moneyLimit && discount !== null && discount <= gross
-      ? gross - discount
-      : null;
-
   // Las cotizaciones pueden guardarse aunque la comprobación de stock dé un aviso.
-  const unavailable = !current.data || lines.some(({ product, changed }) => !product?.active || changed) ||
-    timberLines.some((line) => !current.data?.[line.id]?.active || !current.data[line.id].timber) ||
-    ((kind === "sale" || isPurchase) && stockBlocked);
+  const unavailable = catalogChanged || ((kind === "sale" || isPurchase) && stockBlocked);
 
   // Una venta que nace de un trabajo conserva su cliente. En el resto de operaciones se usa la selección del carrito.
   const customerId = work?.customerId ?? value.customer?.id;
@@ -196,6 +128,7 @@ export function TradePage({ kind, proposal, dismissProposal, onHistory, units = 
   ]);
   // Habilitar Confirmar exige importes completos, catálogos y stock vigentes cuando corresponde, reglas del negocio y revisión del importe actual.
   const canSend = total !== null && !unavailable && !requiresCustomer && !creditBlocked &&
+    (!warehousePayment || value.method === "qr" || value.method === "transfer") &&
     !discountBlocked && !missingService && !error && !containers.error &&
     (!stockIn || !!value.note.trim()) && acknowledged === reviewKey;
   const totalText = total === null ? "Pendiente" : bob(total);
@@ -230,11 +163,43 @@ export function TradePage({ kind, proposal, dismissProposal, onHistory, units = 
   }
 
   // Localiza una línea por su identificador de carrito para cambiar sus campos sin reemplazar las demás líneas.
-  function edit(id: string, fields: Partial<Line>) {
+  function edit(id: string, fields: Partial<TradeLine>) {
     update((draft) => ({ ...draft, lines: draft.lines.map((line) => (line.key ?? line.id) === id ? { ...line, ...fields } : line) }));
   }
   function remove(id: string) {
     update((draft) => ({ ...draft, lines: draft.lines.filter((line) => (line.key ?? line.id) !== id) }));
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    // React maneja el formulario para conservar la pantalla y el borrador.
+    event.preventDefault();
+    if (!canSend) return;
+
+    // Prepara el comando. El servidor vuelve a validar las líneas y sus importes.
+    // flush guarda el borrador antes del envío. El resultado confirmado abre el comprobante.
+    void form.submit(() => ({
+      kind,
+      method: quote || stockIn ? undefined : value.method,
+      customerId: isPurchase ? undefined : customerId,
+      workLink: work ? { id: work.id, revision: work.revision } : undefined,
+      discountMinor: discount ?? undefined,
+      sourceId: value.quote,
+      note: value.note,
+      containers: containers.moves.length ? containers.moves : undefined,
+      lines: [
+        ...lines.map(({ line, quantity, unitMinor, measure, serials, printing, tileRequest }): CommandLine => ({
+          productId: line.id,
+          // La cantidad detallada de estos rubros viaja en measure o printing.
+          quantity: measure || printing ? 1 : quantity,
+          unitMinor,
+          measure,
+          serials,
+          printing: printing?.job,
+          tile: tileRequest
+        })),
+        ...timber.commands
+      ],
+    }), (result) => workspace.showDocument(result.entityId), flush);
   }
 
   const area = !work && (kind === "sale" || kind === "purchase") ? kind : undefined;
@@ -423,7 +388,7 @@ export function TradePage({ kind, proposal, dismissProposal, onHistory, units = 
                   thickness: picked ? displayMeasure(picked.thicknessMicros, capture.units, "face") : capture.thickness };
                 return { ...draft, lines: [...draft.lines, { ...line, key: crypto.randomUUID(), timber }] };
               }) : undefined}
-              disabled={frozen} purchase={isPurchase} rows={group.rows.map((row) => {
+              disabled={frozen} purchase={isPurchase} canSetRate={workspace.staffRole !== "cashier"} rows={group.rows.map((row) => {
                 const id = stockKey(line.id, row.timber);
                 return { ...row, requested: timber.requested.get(id)?.quantity ?? row.quantity,
                   available: stockByMeasure.get(id) };
@@ -440,72 +405,17 @@ export function TradePage({ kind, proposal, dismissProposal, onHistory, units = 
         {current.error && <Alert tone="error">{current.error} <Button variant="secondary" onClick={current.reload}>Reintentar disponibilidad</Button></Alert>}
       </Card>
     </div>
-    {value.lines.length > 0 && <ReviewDock cartFocus={cart} total={totalText} operation={label[kind]} visible={!showHistory}
+    {value.lines.length > 0 && <TradeReview kind={kind} operation={label[kind]} cartFocus={cart} visible={!showHistory}
       description={total === null ? (isPurchase ? "Completa las cantidades y costos pendientes." : "Completa las cantidades e importes pendientes.") :
-        stockCheck.loading ? "Consultando existencias…" : unavailable ? "Hay líneas que requieren revisión." : undefined}>
-      {work ? <p>Cliente del trabajo · <strong>{work.customerName}</strong></p> : !isPurchase && <Buyer selected={value.customer} disabled={frozen}
-        onChange={(customer) => update((draft) => ({ ...draft, customer }))} />}
-      <form className="account-form" onSubmit={(event) => {
-        // React maneja el formulario para conservar la pantalla y el borrador.
-        event.preventDefault();
-        if (!canSend) return;
-
-        // Prepara el comando. El servidor vuelve a validar las líneas y sus importes.
-        // flush guarda el borrador antes del envío. El resultado confirmado abre el comprobante.
-        void form.submit(() => ({
-          kind,
-          method: quote || stockIn ? undefined : value.method,
-          customerId: isPurchase ? undefined : customerId,
-          workLink: work ? { id: work.id, revision: work.revision } : undefined,
-          discountMinor: discount ?? undefined,
-          sourceId: value.quote,
-          note: value.note,
-          containers: containers.moves.length ? containers.moves : undefined,
-          lines: [
-            ...lines.map(({ line, quantity, unitMinor, measure, serials, printing, tileRequest }): CommandLine => ({
-              productId: line.id,
-              // La cantidad detallada de estos rubros viaja en measure o printing.
-              quantity: measure || printing ? 1 : quantity,
-              unitMinor,
-              measure,
-              serials,
-              printing: printing?.job,
-              tile: tileRequest
-            })),
-            ...timber.commands
-          ],
-        }), (result) => workspace.showDocument(result.entityId), flush);
-      }}>
-        {withContainers && <details className="buyer"><summary>Envases entregados y devueltos</summary>
-          <ContainerFields balances={containerBalances} draft={value.containers ?? {}} customer={value.customer?.id} disabled={frozen}
-            update={(draft) => update((old) => ({ ...old, containers: draft }))} />
-        </details>}
-        {!isPurchase && <TextField label="Descuento total (Bs)" inputMode="decimal" value={value.discount} disabled={frozen}
-          onChange={(event) => update((draft) => ({ ...draft, discount: event.target.value }))} />}
-        {!quote && !stockIn && <PaymentField value={creditBlocked ? "" : value.method} credit={kind === "sale" && creditAllowed} disabled={frozen}
-          onChange={(method) => { if (!frozen) update((draft) => ({ ...draft, method })); }} />}
-        <TextField label={stockIn ? "Motivo de la entrada" : "Referencia (opcional)"} required={stockIn} maxLength={240} value={value.note} disabled={frozen}
-          onChange={(event) => update((draft) => ({ ...draft, note: event.target.value }))} />
-        {total === null && <Alert>Revisa las cantidades, importes y el descuento antes de confirmar.</Alert>}
-        {unavailable && <Alert>Verifica disponibilidad y precios de las líneas en el carrito.</Alert>}
-        {quote && stockBlocked && <Alert>Hay existencias pendientes de verificar o con faltantes. Se revisarán al convertir la cotización en venta.</Alert>}
-        {discountBlocked && <Alert tone="error">El negocio permite un descuento máximo del {maxDiscount}%.</Alert>}
-        {creditBlocked && <Alert tone="error">Los fiados nuevos están desactivados. Elige otra forma de pago.</Alert>}
-        {quote && policy && <p className="muted">Vigencia desde la emisión · {policy.quoteDays} días</p>}
-        {requiresCustomer && <Alert>El fiado requiere un cliente registrado y un importe positivo.</Alert>}
-        {missingService && <Alert>Añade el servicio del trabajo antes de confirmar.</Alert>}
-        {containers.error && <Alert tone="error">{containers.error}</Alert>}
-        {form.error && <Alert tone="error">{form.error}</Alert>}
-        {stockLines.length > 0 && (form.error || stockCheck.error) &&
-          <Button variant="secondary" onClick={stockCheck.retry}>Volver a consultar existencias</Button>}
-        <label className="trade-check">
-          <input type="checkbox" checked={acknowledged === reviewKey} disabled={frozen || total === null}
-            onChange={(event) => setAcknowledged(event.target.checked ? reviewKey : "")} />
-          He revisado el importe de {totalText}
-        </label>
-        <Button type="submit" icon="check" disabled={!canSend || form.blocked}>Confirmar {label[kind]}</Button>
-      </form>
-    </ReviewDock>}
+        stockCheck.loading ? "Consultando existencias…" : unavailable ? "Hay líneas que requieren revisión." : undefined}
+      cart={preparedCart} draft={value} workCustomer={work ? { name: work.customerName } : undefined} totalText={totalText}
+      totalPending={total === null} frozen={frozen} reviewed={acknowledged === reviewKey} confirmBlocked={!canSend || form.blocked}
+      availability={{ unavailable, pendingOrMissing: stockBlocked, canRetry: stockLines.length > 0 && !!(form.error || stockCheck.error), retry: stockCheck.retry }}
+      payment={{ creditAllowed, creditBlocked, requiresCustomer, nonCash: warehousePayment, maxDiscount: discountBlocked ? maxDiscount : undefined }}
+      missingService={missingService} quoteDays={policy?.quoteDays} balances={withContainers ? containerBalances : undefined}
+      containerError={containers.error} submitError={form.error}
+      onUpdate={(fields) => update((draft) => ({ ...draft, ...fields }))}
+      onReview={(reviewed) => setAcknowledged(reviewed ? reviewKey : "")} onSubmit={submit} />}
   </div>;
 
   return <div className="commerce-stack">
@@ -526,34 +436,6 @@ export function TradePage({ kind, proposal, dismissProposal, onHistory, units = 
     </CommerceHeading>}
     {area && showHistory && <HistoryPage initialKind={area === "sale" ? "sales" : "purchase"} fixedTitle={historyTitle} allowExport={false} />}
     {editor}
-  </div>;
-}
-
-// Permite elegir cliente durante la revisión, de modo que se pueda volver al carrito con el cliente elegido y la captura intacta.
-function Buyer({ selected, disabled, onChange }: {
-  selected?: TradeDraft["customer"]; disabled: boolean; onChange: (customer: TradeDraft["customer"]) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const { data, error, reload } = useCommerceData<Page<Customer>>("/customers?" + new URLSearchParams({ search, page: String(page) }));
-  return <div className="buyer">
-    <div className="page-heading">
-      <strong>{selected?.name ?? "Cliente ocasional"}</strong>
-      <Button variant="secondary" icon="plus" disabled={disabled} onClick={() => setEditing(!editing)}>Nuevo cliente</Button>
-    </div>
-    {editing && <CustomerEditor onClose={() => setEditing(false)} onSaved={(customer) => {
-      onChange({ id: customer.id, name: customer.name }); setEditing(false);
-    }} />}
-    <details><summary>Elegir cliente registrado</summary>
-      <SearchForm label="Buscar cliente por nombre o código" onSearch={(query) => { setSearch(query); setPage(1); }} />
-      <Button variant="plain" disabled={disabled} onClick={() => onChange(undefined)}>Cliente ocasional</Button>
-      {!data && <LoadFeedback error={error} reload={reload} />}
-      {data?.items.length === 0 && <p>Sin clientes en esta búsqueda.</p>}
-      <div className="buyer-options">{data?.items.map((customer) => <Button key={customer.id} variant="secondary" disabled={disabled}
-        onClick={() => onChange({ id: customer.id, name: customer.name })}>{customer.name}</Button>)}</div>
-      <Pages index={page} hasMore={data?.hasMore} onChange={setPage} />
-    </details>
   </div>;
 }
 

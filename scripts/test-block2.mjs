@@ -18,7 +18,7 @@ const otpEmail = tag + "-otp@example.test";
 
 function sql(statement, access = "owner") {
   return execFileSync(process.env.KHYPU_TEST_PSQL,
-    ["-X", "-w", "-h", "127.0.0.1", "-p", "5432", "-U", "khypupyme2_test_" + access,
+    ["-X", "-w", "-h", "127.0.0.1", "-p", process.env.KHYPU_TEST_PG_PORT ?? "5432", "-U", "khypupyme2_test_" + access,
       "-d", "khypupyme2_test", "-v", "ON_ERROR_STOP=1", "-Atc", statement],
     { encoding: "utf8", env: { ...process.env, PGPASSWORD: secrets[access] } }).trim().split(/\r?\n/);
 }
@@ -166,7 +166,7 @@ try {
   assert.equal(sql("SELECT has_column_privilege(current_user, 'khypupyme.businesses', 'Industry', 'UPDATE')", "app")[0], "f");
   assert.equal(sql("BEGIN;" + setAccount + setBusiness + "SELECT count(*) FROM khypupyme.business_settings; ROLLBACK;", "app").at(-2), "1");
   sql("BEGIN;" + setAccount + 'DO $$ BEGIN BEGIN UPDATE khypupyme.account_selections SET "BusinessId"=\'' +
-    b1 + '\'; RAISE EXCEPTION \'La referencia cruzada fue aceptada\'; EXCEPTION WHEN foreign_key_violation THEN NULL; END; END $$; ROLLBACK;', "app");
+    b1 + '\'; RAISE EXCEPTION \'La referencia cruzada fue aceptada\'; EXCEPTION WHEN insufficient_privilege THEN NULL; END; END $$; ROLLBACK;', "app");
   console.log("Dos cuentas, cuatro negocios, búsqueda, selección, escrituras cruzadas, RLS y claves foráneas comprobados.");
 
   const verifier = randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", "");

@@ -1,4 +1,4 @@
-// Presenta el informe con barras y cifras por periodo, de modo que se pueda ver el efecto de ventas, gastos y compras en fechas concretas.
+// Presenta el informe con curvas o barras y cifras por periodo, de modo que se pueda ver el efecto de ventas, gastos y compras en fechas concretas.
 
 import { useState } from "react";
 import { Icon } from "../ui/Icon";
@@ -8,6 +8,7 @@ import type { Report } from "./models";
 
 type Day = Report["days"][number];
 type Group = { date: string; until: string; amount: number[] };
+type ChartMode = "curve" | "bars";
 const metrics = [
   { label: "Ventas netas", key: "salesMinor", color: "sales" },
   { label: "Gastos operativos", key: "expensesMinor", color: "expenses" },
@@ -16,8 +17,15 @@ const metrics = [
   { label: "Pérdidas de inventario", key: "lossesMinor" },
   { label: "Resultado estimado", key: "resultMinor" },
 ] as const;
+const graphSeries = [
+  { ...metrics[0], index: 0 },
+  { ...metrics[1], index: 1 },
+  { ...metrics[2], index: 2 },
+] as const;
+type Series = typeof graphSeries[number];
+
 const shortDate = new Intl.DateTimeFormat("es-BO", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
-const compact = new Intl.NumberFormat("es-BO", { notation: "compact", maximumFractionDigits: 1 });
+const compact = new Intl.NumberFormat("es-BO", { notation: "compact", maximumFractionDigits: 2 });
 
 const values = (day: Day) => metrics.map(({ key }) => key === "resultMinor" ? reportResult(day) : day[key]);
 
@@ -38,22 +46,42 @@ function groupDays(days: Day[], period: "day" | "week" | "month") {
   return [...buckets.values()];
 }
 
+// Redondea los límites a intervalos uniformes. El cero queda en una marca, separado de los extremos.
+function scaleFor(amounts: number[]) {
+  const lowest = Math.min(0, ...amounts);
+  const highest = Math.max(0, ...amounts);
+  const ideal = Math.max(1, (highest - lowest) / 4);
+  const power = 10 ** Math.floor(Math.log10(ideal));
+  const step = Math.ceil(([1, 2, 2.5, 5, 10].find((size) => size * power >= ideal) ?? 10) * power);
+  const min = Math.floor(lowest / step) * step;
+  const max = Math.ceil(highest / step) * step;
+  const ticks = Array.from({ length: Math.round((max - min) / step) + 1 }, (_, index) => min + index * step);
+  return { ticks, percent: (amount: number) => (amount - min) / (max - min || 1) * 100 };
+}
+
+// Las curvas llegan a los importes reales sin sobrepasar los puntos adyacentes.
+function curvePath(groups: Group[], index: number, percent: (amount: number) => number) {
+  return groups.map((row, position) => {
+    const x = position + .5;
+    const y = 100 - percent(row.amount[index]);
+    if (position === 0) return "M " + x + " " + y;
+    const previousY = 100 - percent(groups[position - 1].amount[index]);
+    return "C " + position + " " + previousY + ", " + position + " " + y + ", " + x + " " + y;
+  }).join(" ");
+}
+
 export function ReportChart({ days = [], title = "Ventas y gastos", error, loading, action }: {
   days?: Day[]; title?: string; error?: string; loading?: boolean; action?: () => void;
 }) {
-  const [showPurchases, setShowPurchases] = useState(false);
+  const [mode, setMode] = useState<ChartMode>("curve");
+  const [visibility, setVisibility] = useState({ sales: true, expenses: true, purchases: false });
   const [selected, setSelected] = useState("");
   const period = days.length <= 31 ? "day" : days.length <= 180 ? "week" : "month";
   const groups = groupDays(days, period);
-  const series = metrics.slice(0, showPurchases ? 3 : 2);
-  const active = (group: Group) => series.some((_, index) => group.amount[index] !== 0);
+  const series = graphSeries.filter(({ color }) => visibility[color]);
+  const active = (group: Group) => series.some(({ index }) => group.amount[index] !== 0);
   const selectedGroup = groups.find((row) => row.date === selected) ?? groups.findLast(active);
   const periodLabel = period === "day" ? "diaria" : period === "week" ? "semanal" : "mensual";
-  const plotted = groups.flatMap((row) => series.map((_, index) => index === 0 ? row.amount[index] : -row.amount[index]));
-  const max = Math.max(0, ...plotted);
-  const min = Math.min(0, ...plotted);
-  const extent = max - min || 1;
-  const origin = -min / extent * 100;
   const label = (row: Group) => row.date === row.until ? dateLabel(row.date) : dateLabel(row.date) + " – " + dateLabel(row.until);
   return <Card className="report-chart">
     <div className="page-heading">
@@ -64,42 +92,30 @@ export function ReportChart({ days = [], title = "Ventas y gastos", error, loadi
     </div>
     {error ? <Alert tone="error">{error}</Alert> : loading ? <p role="status">Consultando movimientos…</p> : <>
       <div className="report-chart-options">
-        <div className="chart-key">{series.map((item) => <span key={item.key} data-series={"color" in item ? item.color : undefined}>{item.label}</span>)}</div>
-        <label><input type="checkbox" checked={showPurchases} onChange={(event) => setShowPurchases(event.target.checked)} /> Mostrar compras de mercadería</label>
+        <div className="chart-mode" role="group" aria-label="Tipo de gráfica">
+          <Button variant="secondary" aria-pressed={mode === "curve"} onClick={() => setMode("curve")}>Líneas curvas</Button>
+          <Button variant="secondary" aria-pressed={mode === "bars"} onClick={() => setMode("bars")}>Barras</Button>
+        </div>
+        <fieldset className="chart-key">
+          <legend>Series visibles</legend>
+          {graphSeries.map(({ key, color, label }) => <label key={key} data-series={color}>
+            <input type="checkbox" aria-label={"Mostrar " + label.toLowerCase()} checked={visibility[color]}
+              onChange={(event) => {
+                const checked = event.target.checked;
+                setVisibility((prior) => ({ ...prior, [color]: checked }));
+              }} />
+            <span>{label}</span>
+          </label>)}
+        </fieldset>
       </div>
       {groups.some(active) ? <>
-        <div className="report-plot">
-          <div className="report-axis" aria-hidden="true">
-            {max !== 0 && <span style={{ bottom: "100%" }}>{compact.format(max / 100)}</span>}
-            <span style={{ bottom: origin + "%" }}>0</span>
-            {min !== 0 && <span style={{ bottom: 0 }}>{compact.format(min / 100)}</span>}
-          </div>
-          <div className="report-bars-scroll">
-            <div className="report-bars" style={{ "--baseline": origin + "%" } as React.CSSProperties}>
-              {groups.map((row) => <button type="button" className="report-bar-group" key={row.date}
-                aria-label={label(row)} aria-pressed={selectedGroup === row}
-                onMouseEnter={() => setSelected(row.date)} onFocus={() => setSelected(row.date)} onClick={() => setSelected(row.date)}>
-                <span className="report-bar-area" aria-hidden="true">
-                  {series.map((item, index) => {
-                    const amount = index === 0 ? row.amount[index] : -row.amount[index];
-                    return <span className="report-bar-track" key={item.key}>
-                      <span data-series={"color" in item ? item.color : undefined} className="report-bar"
-                        style={{ height: Math.abs(amount) / extent * 100 + "%",
-                          bottom: (amount >= 0 ? origin : origin + amount / extent * 100) + "%" }} />
-                    </span>;
-                  })}
-                </span>
-                <span className="report-bar-date">{shortDate.format(new Date(row.date + "T00:00:00Z"))}</span>
-              </button>)}
-            </div>
-          </div>
-        </div>
+        <ReportPlot mode={mode} groups={groups} series={series} selected={selectedGroup} label={label} onSelect={setSelected} />
         {selectedGroup && <section className="report-selection" aria-label="Importes seleccionados">
           <h3>{label(selectedGroup)}</h3>
           <dl>{metrics.map((item, index) => <div key={item.key}><dt>{item.label}</dt><dd>{bob(selectedGroup.amount[index])}</dd></div>)}</dl>
         </section>}
-      </> : <EmptyState icon="chart" title="Sin movimientos en las series seleccionadas">
-        Los importes aparecen al confirmar operaciones del periodo.
+      </> : <EmptyState icon="chart" title={series.length ? "Sin movimientos en las series seleccionadas" : "Selecciona una serie"}>
+        {series.length ? "Los importes aparecen al confirmar operaciones del periodo." : "Elige ventas, gastos o compras para ver sus importes."}
       </EmptyState>}
       {days.length > 0 && <details className="chart-details">
         <summary>Ver cifras completas por día</summary>
@@ -108,4 +124,42 @@ export function ReportChart({ days = [], title = "Ventas y gastos", error, loadi
       </details>}
     </>}
   </Card>;
+}
+
+function ReportPlot({ mode, groups, series, selected, label, onSelect }: {
+  mode: ChartMode; groups: Group[]; series: Series[]; selected?: Group; label: (row: Group) => string; onSelect: (date: string) => void;
+}) {
+  const { ticks, percent } = scaleFor(groups.flatMap((row) => series.map(({ index }) => row.amount[index])));
+  const origin = percent(0);
+  return <div className="report-plot" data-short-period={groups.length <= 7 || undefined}
+    aria-label={mode === "curve" ? "Gráfica de líneas curvas" : "Gráfica de barras"} role="group">
+    <div className="report-axis" aria-hidden="true">
+      {ticks.map((tick) => <span key={tick} style={{ bottom: percent(tick) + "%" }}>{compact.format(tick / 100)}</span>)}
+    </div>
+    <div className="report-plot-scroll">
+      <div className="report-columns">
+        <div className="report-grid" aria-hidden="true">
+          {ticks.map((tick) => <span key={tick} data-zero={tick === 0 || undefined} style={{ bottom: percent(tick) + "%" }} />)}
+        </div>
+        {mode === "curve" && <svg className="report-curves" viewBox={"0 0 " + groups.length + " 100"} preserveAspectRatio="none"
+          aria-hidden="true" focusable="false">
+          {series.map(({ key, color, index }) => <path key={key} data-series={color} d={curvePath(groups, index, percent)}
+            vectorEffect="non-scaling-stroke" />)}
+        </svg>}
+        {groups.map((row) => <button type="button" className="report-bar-group" key={row.date}
+          aria-label={label(row)} aria-pressed={selected === row} onClick={() => onSelect(row.date)} onFocus={() => onSelect(row.date)}>
+          <span className="report-bar-area" aria-hidden="true">
+            {series.map(({ key, index, color }) => {
+              const position = percent(row.amount[index]);
+              if (mode === "curve") return <span key={key} data-series={color} className="report-point"
+                style={{ bottom: position + "%" }} />;
+              return <span className="report-bar-track" key={key}><span data-series={color} className="report-bar"
+                style={{ height: Math.abs(position - origin) + "%", bottom: Math.min(position, origin) + "%" }} /></span>;
+            })}
+          </span>
+          <span className="report-bar-date">{shortDate.format(new Date(row.date + "T00:00:00Z"))}</span>
+        </button>)}
+      </div>
+    </div>
+  </div>;
 }

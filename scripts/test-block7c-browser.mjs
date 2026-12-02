@@ -1,3 +1,4 @@
+import { confirmIdentityByEmail } from "./test-security-fixture.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -71,8 +72,7 @@ export async function checkBrowser(cookies, businesses, password) {
     await button("Confirmar apertura").click();
     const identity = page.getByRole("dialog", { name: "Autorizar corrección" });
     await identity.getByLabel("Motivo de la corrección").fill("Preparar la venta a granel");
-    await identity.getByLabel("Contraseña de tu cuenta").fill(password);
-    await identity.getByRole("button", { name: "Confirmar identidad" }).click();
+    await confirmIdentityByEmail(identity);
     await page.getByRole("heading", { name: "Apertura de bolsas confirmada" }).waitFor();
     await page.getByText("Valor transferido", { exact: true }).waitFor();
     const download = page.waitForEvent("download");

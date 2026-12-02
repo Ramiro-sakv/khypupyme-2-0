@@ -7,7 +7,7 @@ namespace KhypuPyme.Api.Commerce;
 
 // Entrega el mismo contexto, negocio y comando a los métodos que colaboran en una operación. Así trabajan sobre las mismas entidades y cambios pendientes.
 internal sealed class CommerceTransaction(KhypuPymeDbContext db, Business business,
-    CommerceCommand command, DateTimeOffset now, CancellationToken ct)
+    CommerceCommand command, DateTimeOffset now, CancellationToken ct, int? discountCap = null)
 {
     public KhypuPymeDbContext Db => db;
     public Business Business => business;
@@ -15,6 +15,7 @@ internal sealed class CommerceTransaction(KhypuPymeDbContext db, Business busine
     public DateTimeOffset Now => now;
     public DateOnly Today => LocalDate(now);
     public CancellationToken Ct => ct;
+    public int? DiscountCap => discountCap;
 
     public async Task<BusinessSettings> SettingsAsync() =>
         await db.BusinessSettings.FindAsync([business.Id], ct)

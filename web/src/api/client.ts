@@ -53,8 +53,8 @@ export function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   return read<T>(path, { signal });
 }
 
-// change prepara las peticiones POST y PUT que usan los formularios y el carrito.
-export async function change<T>(path: string, method: "POST" | "PUT", body?: unknown, signal?: AbortSignal): Promise<T> {
+// Prepara las peticiones que modifican datos y adjunta el token de la sesión web.
+export async function change<T>(path: string, method: "POST" | "PUT" | "DELETE", body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   // La sesión web envía un token de protección. La aplicación instalada usa su token de acceso.
   if (!isNative) headers["X-CSRF-TOKEN"] = (await get<{ token: string }>(auth + "/csrf", signal)).token;

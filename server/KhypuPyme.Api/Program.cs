@@ -38,7 +38,7 @@ builder.AddAccounts(pilot);
 // La política CORS indica qué orígenes de los clientes instalados pueden llamar a esta API desde su interfaz web.
 builder.Services.AddCors(options => options.AddPolicy("native", rule => rule
     .WithOrigins("https://localhost", "https://tauri.localhost")
-    .WithMethods("GET", "POST", "PUT").WithHeaders("Authorization", "Content-Type")));
+    .WithMethods("GET", "POST", "PUT", "DELETE").WithHeaders("Authorization", "Content-Type")));
 var renderProxy = pilot.Enabled && builder.Configuration.GetValue<bool>("Pilot:UseRenderProxy");
 if (renderProxy)
     builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -87,7 +87,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() && !app.Configuration.GetValue<bool>("LocalNetworkPilot"))
 {
     // En desarrollo, OpenAPI describe las rutas y Swagger UI permite explorarlas desde el navegador.
     app.MapOpenApi();

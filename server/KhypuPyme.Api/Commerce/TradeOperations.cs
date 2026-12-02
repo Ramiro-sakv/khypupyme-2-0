@@ -1,9 +1,9 @@
-using System.Numerics;
 using Microsoft.EntityFrameworkCore;
 using KhypuPyme.Api.Timber;
 using KhypuPyme.Api.Retail;
 using KhypuPyme.Api.Services;
 using static KhypuPyme.Api.Commerce.CommerceRules;
+using static KhypuPyme.Api.Commerce.TradePreparation;
 
 // Ejecuta compras, ventas, cotizaciones, devoluciones y pérdidas. Utiliza los servicios de inventario de cada rubro y registra los movimientos en la misma transacción comercial.
 namespace KhypuPyme.Api.Commerce;
@@ -19,7 +19,7 @@ internal sealed class TradeOperations(CommerceTransaction work)
     // Una compra y una entrada manual comparten el ingreso de stock. La opción indica si corresponde tratarla como compra o como ajuste.
     private async Task<Guid> ReceiveAsync(bool stockAdjustment)
     {
-        var rows = await PrepareAsync(useCatalogPrice: false);
+        var rows = await PrepareAsync(work, equipment, useCatalogPrice: false);
         var entry = await work.NewEntryAsync(stockAdjustment ? "ENT" : "COM");
         entry.TotalMinor = Total(rows.Select(x => x.Subtotal));
         if (stockAdjustment)
@@ -63,7 +63,7 @@ internal sealed class TradeOperations(CommerceTransaction work)
         // La cotización comparte el cálculo de la venta y conserva el stock.
         var quote = work.Command.Kind == "quote";
         // Resuelve las fichas y prepara las líneas con las reglas de precio del catálogo.
-        var rows = await PrepareAsync(useCatalogPrice: true);
+        var rows = await PrepareAsync(work, equipment, useCatalogPrice: true);
         // Suma los subtotales y lee el descuento como un entero en centavos.
         var gross = Total(rows.Select(x => x.Subtotal));
         var discount = Money(work.Command.DiscountMinor ?? 0, "un descuento");
@@ -71,8 +71,9 @@ internal sealed class TradeOperations(CommerceTransaction work)
 
         // El negocio define el descuento máximo de una venta nueva o una cotización.
         var settings = await work.SettingsAsync();
-        if ((quote || work.Command.SourceId is null) && discount > (decimal)gross * settings.MaxDiscountPercent / 100)
-            throw new CommerceFailure($"El negocio permite un descuento máximo del {settings.MaxDiscountPercent}%.");
+        var maxDiscount = Math.Min(settings.MaxDiscountPercent, work.DiscountCap ?? 100);
+        if ((quote || work.Command.SourceId is null) && discount > (decimal)gross * maxDiscount / 100)
+            throw new CommerceFailure($"El descuento máximo permitido es del {maxDiscount}%.");
 
         // Crea la cabecera del comprobante con el prefijo de su tipo.
         var entry = await work.NewEntryAsync(quote ? "COT" : "VEN");
@@ -290,7 +291,7 @@ internal sealed class TradeOperations(CommerceTransaction work)
         entry.SalesMinor = -entry.TotalMinor;
         if (exchange)
         {
-            var replacement = await PrepareAsync(useCatalogPrice: true, work.Command.ExchangeLines ?? []);
+            var replacement = await PrepareAsync(work, equipment, useCatalogPrice: true, work.Command.ExchangeLines ?? []);
             if (replacement.Any(row => row.Product.Model is null || entry.Lines.Any(line => line.ProductId == row.Product.Id)))
                 throw new CommerceFailure("Selecciona una variante de talla y color distinta como reemplazo.");
             var newTotal = Total(replacement.Select(row => row.Subtotal));
@@ -344,90 +345,4 @@ internal sealed class TradeOperations(CommerceTransaction work)
         entry.TotalMinor = Total(entry.Lines.Select(x => x.CostMinor));
         return entry.Id;
     }
-
-    // Convierte las líneas recibidas en datos aptos para operar. Consulta la ficha y aplica los requisitos de unidades, precios o detalles según el producto.
-    private async Task<TradeRow[]> PrepareAsync(bool useCatalogPrice, CommandLine[]? replacements = null)
-    {
-        var inputs = Lines(replacements ?? work.Command.Lines, buying: !useCatalogPrice);
-        var rows = new List<TradeRow>(inputs.Length);
-        foreach (var line in inputs)
-        {
-            var product = await work.ProductAsync(line.ProductId);
-            if (!product.Active) throw new CommerceFailure($"{product.Name} está archivado.", 409);
-            if (product.IsService && !useCatalogPrice) throw new CommerceFailure("Los servicios se cobran desde Ventas.");
-            if (!useCatalogPrice && product.CementSourceId is not null)
-                throw new CommerceFailure("Genera granel abriendo bolsas desde su lote.");
-            if (line.Tile is not null && product.RetailUnit is null)
-                throw new CommerceFailure("La cobertura corresponde a una ficha de cerámicas en venta o cotización.");
-            var dimension = TimberInventory.Check(product, line.Timber);
-            var unit = Money(line.UnitMinor, useCatalogPrice ? "el precio unitario" : "el costo unitario");
-            var catalogUnit = dimension is null ? product.PriceMinor : TimberMeasures.Rate(product, dimension);
-            if (useCatalogPrice && unit != catalogUnit && line.TimberRateManual != true)
-                throw new CommerceFailure($"Cambió el precio de {product.Name}. Actualízalo y vuelve a revisar.", 409);
-            var serials = equipment.Validate(product, line, required: work.Command.Kind != "quote");
-            if (work.Command.Kind == "quote" && serials.Length > 0)
-                throw new CommerceFailure("Selecciona la serie al confirmar la venta.");
-            if (product.PrintingSize is not null || line.Printing is not null)
-            {
-                var printing = SpecialtyProfiles.Printing(product, line.Printing, useCatalogPrice);
-                if (line.Measure is not null || line.Serials is not null || dimension is not null)
-                    throw new CommerceFailure("La impresión usa copias y caras por copia.");
-                rows.Add(new TradeRow(product, printing.Faces, unit, Money(unit * printing.Faces, "un subtotal"), null, Printing: printing));
-            }
-            else if (StoreProfiles.Retail(product) is { } profile)
-            {
-                var measure = line.Measure ?? throw new CommerceFailure("Indica la cantidad y la unidad del producto.");
-                var (stored, coverage) = RetailMeasures.ForTrade(product, profile, measure, work.Business.Industry,
-                    buying: !useCatalogPrice, quote: work.Command.Kind == "quote", line.Tile);
-                var factor = RetailMeasures.Factor(useCatalogPrice ? profile.Unit : measure.Unit, profile, !useCatalogPrice || measure.Unit == "box");
-                var subtotal = RetailMeasures.Subtotal(unit, stored, factor);
-                rows.Add(new TradeRow(product, profile.Unit == "piece" ? (int)stored : 1, unit, subtotal, null, measure, stored, Tile: coverage));
-            }
-            else
-            {
-                if (line.Measure is not null) throw new CommerceFailure("La ficha no admite esa unidad.");
-                var subtotal = dimension is not null && (useCatalogPrice || line.TimberCostUnit is not null)
-                    ? 0 : Money(unit * line.Quantity, "un subtotal");
-                rows.Add(new TradeRow(product, line.Quantity, unit, subtotal, dimension, Serials: serials,
-                    TimberCatalogMinor: line.TimberRateManual == true ? catalogUnit : null, TimberCostUnit: line.TimberCostUnit));
-            }
-        }
-        var groups = rows.Select((row, index) => (row, index))
-            .Where(x => x.row.Timber is not null && (useCatalogPrice || x.row.TimberCostUnit is not null))
-            .GroupBy(x => (x.row.Product.Id, x.row.Timber!.LengthMicros, x.row.Timber.ThicknessMicros, x.row.UnitMinor));
-        foreach (var group in groups)
-        {
-            BigInteger cumulative = 0;
-            long before = 0;
-            foreach (var (row, index) in group.OrderBy(x => x.row.Timber!.WidthMicros))
-            {
-                cumulative += TimberMeasures.Volume(row.Timber!, row.Quantity);
-                var after = TimberMeasures.Total(cumulative, row.UnitMinor);
-                rows[index] = row with { Subtotal = after - before };
-                before = after;
-            }
-        }
-        return rows.ToArray();
-    }
-
-    // Guarda una copia de los datos confirmados en la línea. El historial y el PDF usan esa copia aunque después se edite el producto.
-    private static EntryLine Snapshot(Entry entry, TradeRow row, long subtotal, long cost, LineDetails? details = null) => new()
-    {
-        BusinessId = entry.BusinessId, EntryId = entry.Id, ProductId = row.Product.Id,
-        Name = row.Product.Name, Code = row.Product.Code, Quantity = row.Quantity,
-        UnitMinor = row.UnitMinor, SubtotalMinor = subtotal, CostMinor = cost,
-        Species = row.Product.Species, LengthMicros = row.Timber?.LengthMicros, ThicknessMicros = row.Timber?.ThicknessMicros,
-        WidthMicros = row.Timber?.WidthMicros,
-        BaseQuantity = row.BaseQuantity, DetailsJson = LineDetails.Save(AddDescription(row.Product, details)),
-    };
-
-    private static LineDetails? AddDescription(Product product, LineDetails? details)
-    {
-        var specialty = SpecialtyProfiles.Read(product);
-        return specialty is null ? details : (details ?? new()) with { Specialty = specialty };
-    }
-
-    private sealed record TradeRow(Product Product, int Quantity, long UnitMinor, long Subtotal, TimberDimensions? Timber,
-        RetailInput? Measure = null, decimal? BaseQuantity = null, string[]? Serials = null, PrintingDetail? Printing = null, TileCoverage? Tile = null,
-        long? TimberCatalogMinor = null, string? TimberCostUnit = null);
 }

@@ -3,6 +3,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import "./native/webInstall";
 
 // Carga primero los estilos de base y después los de cada área para respetar la prioridad de la cascada.
 import "./styles.css";

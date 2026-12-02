@@ -1,3 +1,4 @@
+import { confirmIdentityByEmail } from "./test-security-fixture.mjs";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 
@@ -20,6 +21,48 @@ export async function checkBrowser(cookies, business, product, readCode) {
       await page.goto(base + "/?vista=" + view);
     }
 
+    await open(business, "configuracion");
+    await button("Seguridad de cuenta").click();
+    await button("Revisar baja de cuenta").click();
+    await page.getByRole("heading", { name: "Qué perderás al solicitar la baja" }).waitFor();
+    assert.equal(await button("Continuar con la solicitud").isDisabled(), true);
+    await page.getByRole("checkbox", { name: /Entiendo que perderé/ }).check();
+    await button("Continuar con la solicitud").click();
+    const closure = page.getByRole("dialog", { name: "Confirma tu identidad" });
+    await closure.getByRole("button", { name: "Enviarme un código de identidad" }).waitFor();
+    assert.equal(await closure.locator('input[type="password"]').count(), 0);
+    await closure.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await button("Conservar mi cuenta").click();
+
+    await page.getByRole("heading", { name: "Instalar KhypuPyme" }).waitFor();
+    await button("Ver cómo instalar").click();
+    await page.getByText("Añadir a pantalla de inicio", { exact: true }).waitFor();
+    const manifest = await (await context.request.get(base + "/manifest.webmanifest")).json();
+    assert.equal(manifest.display, "standalone");
+    const cdp = await context.newCDPSession(page);
+    const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
+    assert.deepEqual(installabilityErrors.filter(({ errorId }) => errorId !== "in-incognito"), []);
+
+    for (const view of ["historial", "documentos"]) {
+      await open(business, view);
+      await button("Buscar").waitFor();
+      for (const width of [360, 768, 1440]) {
+        await page.setViewportSize({ width, height: 780 });
+        assert.equal(await page.locator(".history-filters").evaluate((form) => {
+          const bounds = form.getBoundingClientRect();
+          const controls = [...form.querySelectorAll("input, select, button")].map((field) => field.getBoundingClientRect());
+          return controls.every((control, index) => control.left >= bounds.left && control.right <= bounds.right + 1 &&
+            controls.slice(index + 1).every((other) =>
+              control.right <= other.left || other.right <= control.left || control.bottom <= other.top || other.bottom <= control.top));
+        }), true, view + " a " + width + " px");
+      }
+      await page.setViewportSize({ width: 360, height: 780 });
+      await button("Ver detalle").first().click();
+      await button("Guardar PDF").waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    }
+    console.log("Baja de cuenta, metadatos de instalación y filtros de Historial y Documentos comprobados en Edge.");
+
     await open(business, "catalogo");
     await button("Catálogo").click();
     await button("Editar").click();
@@ -37,10 +80,9 @@ export async function checkBrowser(cookies, business, product, readCode) {
     const dialog = page.getByRole("dialog", { name: "Autorizar corrección" });
     await dialog.getByText(/Cuenta separada · Edición de ficha/).waitFor();
     await dialog.getByLabel("Motivo de la corrección").fill("Corrección desde móvil");
-    await dialog.getByLabel("Contraseña de tu cuenta").fill("Clave de ejemplo de bloque nueve 2026!");
     const written = page.waitForResponse((response) => response.url().endsWith("/commerce/commands") &&
       response.request().method() === "POST");
-    await dialog.getByRole("button", { name: "Confirmar identidad" }).click();
+    await confirmIdentityByEmail(dialog);
     const response = await written;
     assert.equal(response.status(), 200, await response.text());
     await page.getByRole("row", { name: /Ficha protegida/ }).waitFor();
@@ -61,8 +103,7 @@ export async function checkBrowser(cookies, business, product, readCode) {
     const policyDialog = page.getByRole("dialog", { name: "Autorizar reglas del negocio" });
     await policyDialog.getByText(/Descuento máximo 40%/).waitFor();
     await policyDialog.getByLabel("Motivo de la corrección").fill("Reglas actualizadas desde móvil");
-    await policyDialog.getByLabel("Contraseña de tu cuenta").fill("Clave de ejemplo de bloque nueve 2026!");
-    await policyDialog.getByRole("button", { name: "Confirmar identidad" }).click();
+    await confirmIdentityByEmail(policyDialog);
     await page.getByText("Reglas guardadas.", { exact: true }).waitFor();
     await page.reload();
     await page.getByLabel("Forma de pago inicial").waitFor();
@@ -73,7 +114,7 @@ export async function checkBrowser(cookies, business, product, readCode) {
     }
     await page.setViewportSize({ width: 360, height: 780 });
     await button("Reposición").waitFor({ state: "hidden" });
-    await button("Revisar vencimientos").waitFor();
+    await button("Revisar lotes").waitFor();
     await open(business, "compras");
     await button(/Ficha protegida/).first().click();
     await button(/Revisar compra/).click();
@@ -86,8 +127,7 @@ export async function checkBrowser(cookies, business, product, readCode) {
     await page.getByLabel("Nombre exacto del negocio").fill("Cuenta separada");
     await button("Confirmar identidad para borrar").click();
     const identity = page.getByRole("dialog", { name: "Confirma tu identidad" });
-    await identity.getByLabel("Contraseña de tu cuenta").fill("Clave de ejemplo de bloque nueve 2026!");
-    await identity.getByRole("button", { name: "Confirmar identidad" }).click();
+    await confirmIdentityByEmail(identity);
     await button("Enviar código de eliminación").click();
     await page.getByLabel("Código de eliminación").waitFor();
     await page.getByLabel("Código de eliminación").fill(readCode());

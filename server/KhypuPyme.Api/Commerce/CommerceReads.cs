@@ -22,8 +22,8 @@ internal sealed class CommerceReads(KhypuPymeDbContext db, TimeProvider clock, S
         .SingleAsync(ct);
 
     // Compone búsqueda y filtros antes de pedir una página. Así la búsqueda encuentra coincidencias fuera de los resultados que ya se ven.
-    public Task<CommercePage<ProductInfo>> ProductsAsync(string? search, bool? active, string? attention,
-        string? vehicleBrand, string? vehicleModel, int? year, bool? service, int? page, CancellationToken ct)
+    public async Task<CommercePage<ProductInfo>> ProductsAsync(string? search, bool? active, string? attention,
+        string? vehicleBrand, string? vehicleModel, int? year, bool? service, int? page, bool inventoryValue, CancellationToken ct)
     {
         var query = db.Set<Product>().AsNoTracking();
         if (active is not null) query = query.Where(x => x.Active == active);
@@ -31,11 +31,15 @@ internal sealed class CommerceReads(KhypuPymeDbContext db, TimeProvider clock, S
         if (attention is not null) query = store.AttentionProducts(query.Where(x => x.Active), attention);
         query = store.FilterCompatibility(query, vehicleBrand, vehicleModel, year);
         query = store.SearchProducts(query, search);
-        return PageAsync(store.Describe(query.OrderBy(x => x.Name).ThenBy(x => x.Id)), page, ct);
+        var result = await PageAsync(store.Describe(query.OrderBy(x => x.Name).ThenBy(x => x.Id)), page, ct);
+        return inventoryValue ? result with { Items = await store.WithInventoryValuesAsync(result.Items, ct) } : result;
     }
 
-    public Task<ProductInfo?> ProductAsync(Guid id, CancellationToken ct) =>
-        store.Describe(db.Set<Product>().AsNoTracking().Where(x => x.Id == id)).SingleOrDefaultAsync(ct);
+    public async Task<ProductInfo?> ProductAsync(Guid id, CancellationToken ct)
+    {
+        var product = await store.Describe(db.Set<Product>().AsNoTracking().Where(x => x.Id == id)).SingleOrDefaultAsync(ct);
+        return product is null ? null : (await store.WithInventoryValuesAsync([product], ct))[0];
+    }
 
     // Recupera fichas por sus identificadores en una sola petición del cliente, por ejemplo al mostrar varias líneas del carrito.
     public async Task<ProductInfo[]> ProductBatchAsync(Guid businessId, string ids, CancellationToken ct)
@@ -56,9 +60,10 @@ internal sealed class CommerceReads(KhypuPymeDbContext db, TimeProvider clock, S
 
     // Devuelve combinaciones de largo, espesor y ancho. El total por producto por sí solo no dice si alcanza para la medida elegida.
     public Task<CommercePage<TimberStockInfo>> TimberStockAsync(Guid productId, long? length, long? thickness, long? width,
-        string? widths, string? category, int? page, CancellationToken ct)
+        string? widths, string? category, int? page, bool includeEmpty, CancellationToken ct)
     {
-        var query = db.Set<TimberStock>().AsNoTracking().Where(x => x.ProductId == productId && x.Stock > 0);
+        var exact = includeEmpty && length.HasValue && thickness.HasValue && width.HasValue;
+        var query = db.Set<TimberStock>().AsNoTracking().Where(x => x.ProductId == productId && (exact || x.Stock > 0));
         (int Min, int Max) range = category switch
         {
             null or "" => (1, 20), "super-short" => (1, 2), "short" => (3, 6), "long" => (7, 20),
@@ -82,6 +87,19 @@ internal sealed class CommerceReads(KhypuPymeDbContext db, TimeProvider clock, S
         return PageAsync(ordered, page, ct, 100);
     }
 
+    // Solo incluye medidas con existencia registrada que cayó a cero y fichas que siguen activas.
+    public Task<CommercePage<TimberShortage>> TimberShortagesAsync(int? page, CancellationToken ct)
+    {
+        var shortage = from stock in db.Set<TimberStock>().AsNoTracking()
+                       join product in db.Set<Product>().AsNoTracking()
+                           on new { stock.BusinessId, Id = stock.ProductId } equals new { product.BusinessId, product.Id }
+                       where stock.Stock == 0 && product.Active
+                       orderby product.Name, stock.ProductId, stock.LengthMicros, stock.ThicknessMicros, stock.WidthMicros
+                       select new TimberShortage(product.Id, product.Name, product.Code,
+                           new TimberDimensions(stock.LengthMicros, stock.ThicknessMicros, stock.WidthMicros));
+        return PageAsync(shortage, page, ct, 5);
+    }
+
     public Task<CommercePage<CustomerInfo>> CustomersAsync(string? search, int? page, CancellationToken ct)
     {
         var query = db.Set<Customer>().AsNoTracking();
@@ -97,11 +115,14 @@ internal sealed class CommerceReads(KhypuPymeDbContext db, TimeProvider clock, S
 
     // Permite reconstruir qué pasó filtrando por tipo, fecha o sesión de Caja, según la pantalla desde la que se consulta.
     public Task<CommercePage<EntryInfo>> HistoryAsync(string? kind, Guid? cashSession, DateOnly? from, DateOnly? to,
-        string? search, int? page, CancellationToken ct)
+        string? search, int? page, CancellationToken ct, Guid? actor = null)
     {
         if (from > to) throw new CommerceFailure("La fecha inicial debe ser anterior o igual a la final.");
         var term = Search(search);
         var query = Entries;
+        if (actor is Guid account)
+            query = query.Where(entry => db.Set<CommerceReceipt>().Any(x =>
+                x.AccountId == account && x.BusinessId == entry.BusinessId && x.EntityId == entry.Id));
         if (kind == "expenses") query = query.Where(x => x.Kind == "expense" || x.Kind == "void-expense");
         else if (kind == "sales") query = query.Where(x => x.Kind == "sale" || x.Kind == "return" || x.Kind == "exchange");
         else if (kind == "documents") query = query.Where(x => x.Kind == "sale" || x.Kind == "purchase" || x.Kind == "quote" ||
@@ -152,6 +173,28 @@ internal sealed class CommerceReads(KhypuPymeDbContext db, TimeProvider clock, S
 
     public async Task<CashStatus> CashAsync(CancellationToken ct) => new(await CashSessions().FirstOrDefaultAsync(ct));
 
+    // Los cobros por medio de pago se leen del diario. Los fiados pendientes no son entradas de dinero.
+    public async Task<CashDay> CashDayAsync(Guid businessId, CancellationToken ct)
+    {
+        var date = LocalDate(clock.GetUtcNow());
+        var today = Entries.Where(x => x.BusinessId == businessId && x.Date == date);
+        var payments = await today.Where(x => x.Method == "cash" || x.Method == "qr" || x.Method == "transfer")
+            .Select(x => new
+            {
+                Method = x.Method!,
+                Amount = x.Method == "cash" ? x.CashDeltaMinor :
+                    x.Kind == "sale" || x.Kind == "collect" || x.Kind == "void-expense" || x.Kind == "exchange" ? x.TotalMinor :
+                    x.Kind == "purchase" || x.Kind == "expense" ? -x.TotalMinor :
+                    x.Kind == "return" ? -(x.TotalMinor + x.DebtDeltaMinor) : 0,
+            })
+            .GroupBy(x => x.Method)
+            .Select(rows => new CashMethodDay(rows.Key,
+                rows.Sum(x => x.Amount > 0 ? x.Amount : 0), rows.Sum(x => x.Amount < 0 ? -x.Amount : 0)))
+            .ToArrayAsync(ct);
+        var result = await ResultDays(today).SingleOrDefaultAsync(ct) ?? new ResultDay(date, 0, 0, 0, 0, 0);
+        return new CashDay(date, result, payments);
+    }
+
     public Task<CommercePage<CashInfo>> CashSessionsAsync(int? page, CancellationToken ct) =>
         PageAsync(CashSessions(), page, ct);
 
@@ -180,12 +223,7 @@ internal sealed class CommerceReads(KhypuPymeDbContext db, TimeProvider clock, S
         if (start > end || end > today || end.DayNumber - start.DayNumber > 365)
             throw new CommerceFailure("El periodo debe tener hasta 366 días y terminar como máximo hoy.");
 
-        var grouped = await Entries.Where(x => x.BusinessId == businessId && x.Date >= start && x.Date <= end &&
-                (x.Kind == "sale" || x.Kind == "return" || x.Kind == "purchase" ||
-                    x.Kind == "expense" || x.Kind == "void-expense" || x.Kind == "stock-loss" ||
-                    x.Kind == "discard-lot" || x.Kind == "exchange" || x.Kind == "inspection"))
-            .GroupBy(x => x.Date).Select(rows => new ResultDay(rows.Key, rows.Sum(x => x.SalesMinor),
-                rows.Sum(x => x.CostMinor), rows.Sum(x => x.PurchasesMinor), rows.Sum(x => x.ExpensesMinor), rows.Sum(x => x.LossesMinor)))
+        var grouped = await ResultDays(Entries.Where(x => x.BusinessId == businessId && x.Date >= start && x.Date <= end))
             .ToDictionaryAsync(x => x.Date, ct);
 
         var days = Enumerable.Range(0, end.DayNumber - start.DayNumber + 1)
@@ -200,6 +238,13 @@ internal sealed class CommerceReads(KhypuPymeDbContext db, TimeProvider clock, S
         }).SingleAsync(ct);
         return new CommerceReport(start, end, totals, days, balances.Stock, balances.Debts);
     }
+
+    private static IQueryable<ResultDay> ResultDays(IQueryable<Entry> entries) =>
+        entries.Where(x => x.Kind == "sale" || x.Kind == "return" || x.Kind == "purchase" ||
+            x.Kind == "expense" || x.Kind == "void-expense" || x.Kind == "stock-loss" ||
+            x.Kind == "discard-lot" || x.Kind == "exchange" || x.Kind == "inspection")
+            .GroupBy(x => x.Date).Select(rows => new ResultDay(rows.Key, rows.Sum(x => x.SalesMinor),
+                rows.Sum(x => x.CostMinor), rows.Sum(x => x.PurchasesMinor), rows.Sum(x => x.ExpensesMinor), rows.Sum(x => x.LossesMinor)));
 
     internal static string? Search(string? input)
     {

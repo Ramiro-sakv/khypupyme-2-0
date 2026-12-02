@@ -36,7 +36,7 @@ function buildDocument(record: EntryDocument): TDocumentDefinitions {
         { text: bob(line.subtotalMinor), alignment: "right" as const },
       ]),
     ];
-    content.push({ table: { headerRows: 1, widths: transfer ? ["*", 70, 75] : ["*", 58, 91, 82], body },
+    content.push({ table: { headerRows: 1, widths: transfer ? ["*", 70, 75] : ["*", 40, 81, 75], body },
       layout: "lightHorizontalLines", margin: [0, 14, 0, 14] });
   }
   if (record.containers.length > 0) content.push({ table: { headerRows: 1, widths: ["*", 55, 60, 60, 75],

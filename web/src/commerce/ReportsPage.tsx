@@ -49,7 +49,7 @@ export function ReportsPage({ business, practice }: { business: string; practice
           ["Inventario a costo actual", report.stockValueMinor], ["Fiados pendientes actuales", report.receivablesMinor],
         ] as const).map(([title, amount]) => <Card key={title}><h2>{title}</h2><p className="trade-total">{bob(amount)}</p></Card>)}
       </div>
-      <p>El resultado descuenta costo de lo vendido, gastos y pérdidas. Las compras se registran por separado.</p>
+      <p>Una compra añade mercadería al inventario y reduce Caja cuando se paga en efectivo. El resultado descuenta el costo de lo vendido, los gastos operativos y las pérdidas.</p>
       <ReportChart days={report.days} />
     </>}
   </div>;

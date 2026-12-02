@@ -25,6 +25,13 @@ export const commercePath = (id: string, practice?: boolean) => businessApi + "/
 export const moneyLimit = 1_000_000_000_000;
 const currency = new Intl.NumberFormat("es-BO", { style: "currency", currency: "BOB" });
 export const bob = (minor: number) => currency.format(minor / 100);
+// El estimado de existencias puede superar el rango exacto de JavaScript. Conserva los centavos al formatear.
+export function saleValue(minor?: string | null) {
+  if (minor == null) return "—";
+  const amount = BigInt(minor);
+  const cents = (amount % 100n).toString().padStart(2, "0");
+  return currency.formatToParts(amount / 100n).map(({ type, value }) => type === "fraction" ? cents : value).join("");
+}
 export const editableMoney = (minor: number) => (minor / 100).toFixed(2);
 // Convierte la captura a centavos. Por ejemplo, Bs 15.000,00 se muestra con formato local, pero el valor que viaja después de capturar el importe son 1500000 centavos.
 export function parseMoney(text: string): number | null {

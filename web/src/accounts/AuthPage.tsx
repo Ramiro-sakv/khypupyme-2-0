@@ -91,7 +91,7 @@ export function AuthPage({ google, localMailbox, returnTo, notice, onSignIn }: {
         {returnTo && mode === "login" && <p>Ingresa para autorizar la aplicación instalada.</p>}
         {error && <Alert tone="error">{error}</Alert>}
         {feedback && <Alert>{feedback}</Alert>}
-        <form className="account-form" onSubmit={(event) => void submit(event)}>
+        <form className="account-form" autoComplete="off" onSubmit={(event) => void submit(event)}>
           <TextField label="Correo electrónico" type="email" maxLength={256} autoComplete="email" required value={email}
             onChange={(event) => setEmail(event.target.value)} />
           {verified && mode !== "login" && (
@@ -100,7 +100,7 @@ export function AuthPage({ google, localMailbox, returnTo, notice, onSignIn }: {
           )}
           {(mode === "login" || verified) && <>
             <TextField label={mode === "recover" ? "Nueva contraseña" : "Contraseña"} type={showPassword ? "text" : "password"}
-              autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "login" ? undefined : 12}
+              autoComplete={mode === "login" ? "off" : "new-password"} minLength={mode === "login" ? undefined : 12}
               maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} />
             <Button className="password-toggle" variant="plain" disabled={busy}
               onClick={() => setShowPassword((current) => !current)}>{showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}</Button>

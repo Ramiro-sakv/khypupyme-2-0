@@ -22,11 +22,11 @@ const purchaseLabels: Record<string, string> = {
 };
 
 export function BusinessHome({ business, industry, icon, cash, report, cashError, reportError, openCash, openSale,
-  openPurchase, openInventory, openReports, industryPanel, readOnly, gettingStarted, openHelp, prioritizeOperations, createWork }: {
+  tasks, openPurchase, openInventory, openReports, industryPanel, readOnly, gettingStarted, openHelp, prioritizeOperations, createWork }: {
   business: BusinessProfile; industry: string; icon: IconName;
   cash: CashSummary | null; report?: Report; cashError?: string; reportError?: string;
   openCash: () => void; openSale: () => void; openPurchase: () => void; openInventory: () => void; openReports: () => void;
-  industryPanel?: ReactNode; readOnly: boolean; prioritizeOperations?: boolean;
+  industryPanel?: ReactNode; tasks: ReactNode; readOnly: boolean; prioritizeOperations?: boolean;
   createWork?: { label: string; run: () => void };
   gettingStarted?: { cashStarted: boolean; catalogReady: boolean }; openHelp: () => void;
 }) {
@@ -65,9 +65,10 @@ export function BusinessHome({ business, industry, icon, cash, report, cashError
       </section>
       {photo && <div className="hero-photo" aria-hidden="true"><img src={photo} alt="" decoding="async" /></div>}
     </header>
+    {tasks}
     {prioritizeOperations && industryPanel}
     {totals && <dl className="home-totals">
-      {([["Ventas netas", totals.salesMinor], ["Compras", totals.purchasesMinor], ["Gastos netos", totals.expensesMinor],
+      {([["Ventas netas", totals.salesMinor], ["Compras de mercadería", totals.purchasesMinor], ["Gastos operativos", totals.expensesMinor],
         ["Resultado estimado", reportResult(totals)]] as const).map(([label, amount]) =>
         <div key={label}><dt>{label}</dt><dd>{bob(amount)}</dd></div>)}
     </dl>}

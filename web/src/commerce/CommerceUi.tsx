@@ -54,12 +54,12 @@ export function SearchForm({ label, onSearch, instant = false }: { label: string
   </form>;
 }
 
-export function PaymentField({ value, onChange, credit = false, disabled }: {
-  value: string; onChange: (value: string) => void; credit?: boolean; disabled?: boolean;
+export function PaymentField({ value, onChange, credit = false, cash = true, disabled }: {
+  value: string; onChange: (value: string) => void; credit?: boolean; cash?: boolean; disabled?: boolean;
 }) {
   return <SelectField label="Forma de pago" value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
     {!value && <option value="" disabled>Elige la forma de pago</option>}
-    {Object.entries(methods).filter(([key]) => credit || key !== "credit")
+    {Object.entries(methods).filter(([key]) => (credit || key !== "credit") && (cash || key !== "cash"))
       .map(([key, name]) => <option key={key} value={key}>{name}</option>)}
   </SelectField>;
 }

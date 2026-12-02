@@ -108,6 +108,7 @@ export function BusinessesPage({ accountId, accountControls }: { accountId: stri
     }} onSave={(updated) => {
       setBusiness((current) => current?.id === updated.id ? updated : current);
     }} />;
+  if (business.role) return renderWorkspace({ readOnly: !business.canOperate, until: null }, business);
   return <PlanGate key={business.id} business={business} forced={view === "plan"}
     back={() => navigate("negocios")} onEnter={() => navigate("inicio", true)}>
     {(access) => business.industry === "timber" && !access.readOnly ?

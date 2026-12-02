@@ -649,6 +649,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/businesses/{id}/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeamMemberInfo"][];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TeamMemberInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{id}/team/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CommercePageOfTeamActivityInfo"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/businesses/{id}/selection": {
         parameters: {
             query?: never;
@@ -718,6 +817,42 @@ export interface paths {
         };
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{id}/team/{member}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    member: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -898,6 +1033,7 @@ export interface paths {
                     year?: number;
                     service?: boolean;
                     page?: number;
+                    inventoryValue?: boolean;
                 };
                 header?: never;
                 path?: never;
@@ -1631,6 +1767,7 @@ export interface paths {
                     widths?: string;
                     category?: string;
                     page?: number;
+                    includeEmpty?: boolean;
                 };
                 header?: never;
                 path: {
@@ -1837,6 +1974,80 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["CashStatus"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{businessId}/commerce/cash/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    businessId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CashDay"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{businessId}/commerce/timber-shortages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CommercePageOfTimberShortage"];
                     };
                 };
             };
@@ -2250,6 +2461,7 @@ export interface paths {
                     year?: number;
                     service?: boolean;
                     page?: number;
+                    inventoryValue?: boolean;
                 };
                 header?: never;
                 path?: never;
@@ -2980,6 +3192,7 @@ export interface paths {
                     widths?: string;
                     category?: string;
                     page?: number;
+                    includeEmpty?: boolean;
                 };
                 header?: never;
                 path: {
@@ -3185,6 +3398,80 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["CashStatus"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{businessId}/practice-commerce/cash/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    businessId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CashDay"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{businessId}/practice-commerce/timber-shortages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CommercePageOfTimberShortage"];
                     };
                 };
             };
@@ -3932,6 +4219,7 @@ export interface components {
             id: string;
             name: string;
             industry: string;
+            role?: null | string;
         };
         BusinessDeletionInfo: {
             /** Format: uuid */
@@ -3957,6 +4245,14 @@ export interface components {
             phone: string;
             timberUnits: null | string;
             policy: components["schemas"]["OperatingPolicy"];
+            role?: null | string;
+            canOperate?: null | boolean;
+        };
+        CashDay: {
+            /** Format: date */
+            date: string;
+            result: components["schemas"]["ResultDay"];
+            payments: components["schemas"]["CashMethodDay"][];
         };
         // Datos de la sesión de Caja. openingMinor es el fondo inicial, expectedMinor el efectivo esperado y countedMinor el efectivo contado.
         // Los campos Minor van en centavos de boliviano. Por ejemplo, 1500000 equivale a Bs 15.000,00.
@@ -3973,6 +4269,13 @@ export interface components {
             expectedMinor: number;
             /** Format: int64 */
             countedMinor: null | number;
+        };
+        CashMethodDay: {
+            method: string;
+            /** Format: int64 */
+            inMinor: number;
+            /** Format: int64 */
+            outMinor: number;
         };
         // La consulta devuelve una sesión con forma CashInfo o el valor null.
         CashStatus: {
@@ -4084,6 +4387,8 @@ export interface components {
             workState?: null | string;
             variants?: null | components["schemas"]["VariantInput"][];
             policy?: null | components["schemas"]["OperatingPolicyInput"];
+            /** Format: int64 */
+            expectedCashMinor?: null | number;
         };
         CommercePageOfAuditInfo: {
             items: components["schemas"]["AuditInfo"][];
@@ -4127,6 +4432,14 @@ export interface components {
         };
         CommercePageOfStockMovement: {
             items: components["schemas"]["StockMovement"][];
+            hasMore: boolean;
+        };
+        CommercePageOfTeamActivityInfo: {
+            items: components["schemas"]["TeamActivityInfo"][];
+            hasMore: boolean;
+        };
+        CommercePageOfTimberShortage: {
+            items: components["schemas"]["TimberShortage"][];
             hasMore: boolean;
         };
         CommercePageOfTimberStockInfo: {
@@ -4561,6 +4874,7 @@ export interface components {
             cosmetic: null | components["schemas"]["CosmeticProfile"];
             specialty: null | components["schemas"]["ProductSpecialty"];
             isService: boolean;
+            estimatedSaleMinor?: null | string;
         };
         ProductSpecialty: {
             detail: null | components["schemas"]["ProductDetail"];
@@ -4747,6 +5061,26 @@ export interface components {
             /** Format: int32 */
             held: number;
         };
+        TeamActivityInfo: {
+            /** Format: uuid */
+            operationId: string;
+            email: string;
+            kind: string;
+            /** Format: uuid */
+            entityId: string;
+            /** Format: date-time */
+            at: string;
+        };
+        TeamMemberInfo: {
+            /** Format: uuid */
+            accountId: string;
+            email: string;
+            role: string;
+        };
+        TeamMemberInput: {
+            email: null | string;
+            role: null | string;
+        };
         TileCoverage: {
             request: components["schemas"]["TileRequest"];
             /** Format: double */
@@ -4783,6 +5117,13 @@ export interface components {
             shortMinor: number;
             /** Format: int64 */
             longMinor: number;
+        };
+        TimberShortage: {
+            /** Format: uuid */
+            productId: string;
+            name: string;
+            code: string;
+            timber: components["schemas"]["TimberDimensions"];
         };
         TimberStockInfo: {
             timber: components["schemas"]["TimberDimensions"];

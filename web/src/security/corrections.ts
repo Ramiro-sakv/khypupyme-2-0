@@ -12,6 +12,9 @@ export async function needsIdentity(command: Command, path: string) {
   if (protectedKinds.has(command.kind) || (command.kind === "advance-work" && command.workState === "cancelled") || ((command.kind === "product" || command.kind === "customer") && command.entityId)) return true;
   if (command.kind !== "close-cash") return false;
   const { session } = await get<CashStatus>(path + "/cash");
+  if (session && !session.closedAt && session.id === command.sourceId &&
+    command.expectedCashMinor != null && command.expectedCashMinor !== session.expectedMinor)
+    throw new Error("El efectivo esperado cambió. Actualiza las cifras y revisa el conteo antes de cerrar.");
   return !!session && !session.closedAt && session.id === command.sourceId && session.expectedMinor !== command.amountMinor;
 }
 

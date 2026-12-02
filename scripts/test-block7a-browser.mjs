@@ -1,3 +1,4 @@
+import { confirmIdentityByEmail } from "./test-security-fixture.mjs";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 
@@ -31,7 +32,7 @@ export async function checkBrowser(cookies, businesses, password) {
     await page.getByText(/Equivale a 48 unidad/).waitFor();
 
     await open(businesses.beverages);
-    await button("Gestionar envases").click();
+    await button(/^Ver envases por recuperar\b/).click();
     await page.getByLabel("Cliente del movimiento").selectOption({ label: "Cliente ficticio QA" });
     const returned = page.getByLabel("Devueltos de Botella retornable", { exact: true });
     await returned.fill("8");
@@ -69,8 +70,7 @@ export async function checkBrowser(cookies, businesses, password) {
     await page.getByLabel("Motivo de la corrección").fill("Revisión del sello");
     await button("Confirmar cambio de lote").click();
     const identity = page.getByRole("dialog", { name: "Autorizar corrección" });
-    await identity.getByLabel("Contraseña de tu cuenta").fill(password);
-    await identity.getByRole("button", { name: "Confirmar identidad" }).click();
+    await confirmIdentityByEmail(identity);
     await page.getByRole("heading", { name: "Lote apartado", exact: true }).waitFor();
     await page.getByText("Revisión del sello", { exact: true }).waitFor();
 

@@ -1,13 +1,14 @@
-param(
-    [ValidateSet('4', '5', '6', '7a', '7b', '7c', '7d', '8', '9', 'perf', 'parcial1')][string]$Block = '4',
-    [string]$PublishedWebDirectory
+﻿param(
+    [ValidateSet('4', '5', '6', '7a', '7b', '7c', '7d', '8', '9', 'perf', 'team')][string]$Block = '4',
+    [string]$PublishedWebDirectory,
+    [ValidateSet('Debug', 'Release')][string]$Configuration = 'Release'
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Postgres.Local.ps1')
 $root = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $root 'server/KhypuPyme.Api'
-$api = Join-Path $project 'bin/Release/net10.0/KhypuPyme.Api.exe'
+$api = Join-Path $project "bin/$Configuration/net10.0/KhypuPyme.Api.exe"
 $address = 'http://127.0.0.1:5183'
 if ($PublishedWebDirectory) {
     if ($Block -ne '8') { throw 'La comprobación de la web publicada reutiliza el recorrido del bloque 8.' }
@@ -16,7 +17,7 @@ if ($PublishedWebDirectory) {
     if (-not (Test-Path -LiteralPath (Join-Path $project 'wwwroot/index.html'))) { throw 'Falta la web publicada.' }
     $address += ';https://localhost:7243'
 }
-if (-not (Test-Path -LiteralPath $api)) { throw 'Primero compila la solución con la configuración Release.' }
+if (-not (Test-Path -LiteralPath $api)) { throw "Primero compila la solución con la configuración $Configuration." }
 if (Get-NetTCPConnection -State Listen -LocalPort 5183 -ErrorAction SilentlyContinue) {
     throw 'El puerto local de pruebas 5183 debe estar libre.'
 }
@@ -56,11 +57,6 @@ try {
         RedirectStandardError = Join-Path $directory 'errors.log'
         WindowStyle = 'Hidden'
         PassThru = $true
-    }
-    if ($Block -eq 'parcial1') {
-        $web = Join-Path $root 'web/dist'
-        if (-not (Test-Path -LiteralPath (Join-Path $web 'index.html'))) { throw 'Primero compila la web.' }
-        $launch.ArgumentList += @('--webroot', ('"' + $web + '"'))
     }
     $process = Start-Process @launch
     $ready = $false

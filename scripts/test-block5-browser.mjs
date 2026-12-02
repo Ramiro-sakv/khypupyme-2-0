@@ -30,6 +30,7 @@ export async function checkBrowser(cookies, available = 7) {
     await page.getByText("Pedido 100 · Disponible " + available + " · Faltan " + (100 - available)).waitFor();
     await page.getByRole("button", { name: "Revisar venta", exact: true }).click();
     const dialog = page.getByRole("dialog");
+    await dialog.getByRole("region", { name: "Resumen de artículos" }).getByText(/100 piezas · 1.000 pies tablares/).waitFor();
     await dialog.getByLabel("Descuento total (Bs)").fill("5");
     await dialog.getByLabel("Referencia (opcional)").fill("Revisión del borrador");
     await dialog.getByRole("checkbox").check();
@@ -91,7 +92,11 @@ export async function checkBrowser(cookies, available = 7) {
     const search = page.getByLabel("Buscar en Almacén por nombre o código");
     await search.fill("MAD-000001");
     const record = page.getByRole("row", { name: /Costo por pie tablar/ });
+    await record.getByText(/953,33/).waitFor();
+    await record.getByText(/866,67/).waitFor();
     await record.getByRole("button", { name: "Ver existencias" }).click();
+    await page.getByRole("dialog").getByText(/866,67/).waitFor();
+    await page.getByRole("heading", { name: "Tarifas por pie tablar" }).waitFor();
     await page.getByRole("heading", { name: "Movimientos de Costo por pie tablar" }).waitFor();
     await page.keyboard.press("Escape");
     assert.equal(await page.getByRole("button", { name: "Almacén", exact: true }).getAttribute("aria-pressed"), "true");
@@ -104,9 +109,9 @@ export async function checkBrowser(cookies, available = 7) {
     const widths = page.getByLabel("Anchos (mm)");
     await widths.fill("101.6, 127, 152.4, 177.8");
     await page.getByLabel("Costo por pie tablar (Bs)").fill("11");
-    await page.getByText(/4 piezas.*403,33/).waitFor();
+    await page.locator(".timber-group").getByText(/4 piezas.*403,33/).waitFor();
     await widths.fill("152.4, 177.8, 203.2, 228.6");
-    await page.getByText(/4 piezas.*550,00/).waitFor();
+    await page.locator(".timber-group").getByText(/4 piezas.*550,00/).waitFor();
     for (let group = 0; group < 4; group++) {
       await page.getByRole("button", { name: "Duplicar grupo", exact: true }).first().click();
     }
@@ -144,6 +149,10 @@ export async function checkBrowser(cookies, available = 7) {
     await page.getByRole("button", { name: "Registrar compra", exact: true }).click();
     assert.equal(await page.getByLabel("Costo por pie tablar (Bs)").inputValue(), "11");
     await page.getByRole("button", { name: "Revisar compra", exact: true }).click();
+    const summary = dialog.getByRole("region", { name: "Resumen de artículos" });
+    await summary.getByText(/4 piezas · 50 pies tablares/).waitFor();
+    await summary.getByText(/550,00/).first().waitFor();
+    assert.equal(await dialog.locator(".review-content").evaluate((element) => element.scrollWidth <= element.clientWidth), true);
     await dialog.getByLabel("Forma de pago").selectOption("transfer");
     await dialog.getByLabel("Referencia (opcional)").fill("Revisión fija");
     let sent = 0;
@@ -165,6 +174,18 @@ export async function checkBrowser(cookies, available = 7) {
     await page.getByText(/11,00 \/ pie tablar/).first().waitFor();
     assert.equal(await review.isVisible(), false);
     assert.equal(sent, 1);
+    for (const [view, operation] of [["cotizaciones", "cotización"], ["entradas", "entrada"]]) {
+      await page.goto(base + "/?vista=" + view);
+      await page.getByRole("button", { name: /Costo por pie tablar.*Roble/ }).click();
+      await page.getByLabel("Largo (mm)").fill("3048");
+      await page.getByLabel("Espesor (mm)").fill("50.8");
+      await page.getByLabel("Anchos (mm)").fill("152.4");
+      if (view === "entradas") await page.getByLabel("Costo por pie tablar (Bs)").fill("11");
+      await page.getByRole("button", { name: "Revisar " + operation, exact: true }).click();
+      await summary.getByText(/1 piezas · 10 pies tablares/).waitFor();
+      assert.equal(await dialog.getByLabel("Forma de pago").count(), 0);
+      await page.keyboard.press("Escape");
+    }
     assert.deepEqual(await page.evaluate(() => window.layoutErrors), []);
     assert.deepEqual(errors, []);
     console.log("Edge a 360, 768 y 1440 px: revisión fija, barra minimizable, compra, faltante, Escape y conservación del borrador.");

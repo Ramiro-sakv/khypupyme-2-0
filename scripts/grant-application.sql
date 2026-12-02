@@ -29,3 +29,5 @@ GRANT SELECT, INSERT, UPDATE ON khypupyme.security_proofs, khypupyme.security_ma
 GRANT SELECT, INSERT ON khypupyme.commerce_audit, khypupyme.account_closures TO :"app_name";
 GRANT UPDATE ("AcknowledgedAt") ON khypupyme.commerce_receipts TO :"app_name";
 GRANT SELECT, INSERT ON khypupyme.pilot_key_ring TO :"app_name";
+GRANT SELECT, INSERT, UPDATE ON khypupyme.business_members TO :"app_name";
+GRANT SELECT, INSERT ON khypupyme.team_activity TO :"app_name";

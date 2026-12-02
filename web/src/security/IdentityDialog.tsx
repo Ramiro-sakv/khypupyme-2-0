@@ -19,7 +19,6 @@ export function IdentityDialog({ request, title, effect, done, cancel }: {
   const titleId = useId();
   const [methods, setMethods] = useState<Methods>();
   const [reason, setReason] = useState(request.reason ?? "");
-  const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
@@ -35,16 +34,14 @@ export function IdentityDialog({ request, title, effect, done, cancel }: {
   }, []);
 
   // La pantalla envía la confirmación al servidor y continúa la acción solo según el resultado de esa comprobación.
-  async function confirm(event: FormEvent) {
-    event.preventDefault();
-    if (!methods || busy) return;
+  async function confirm(sendCode: boolean) {
+    if (!methods?.email || busy) return;
     setBusy(true);
     setError("");
     try {
       const input = { ...request, reason: request.purpose === "correction" ? reason : undefined,
-        ...(methods.password ? { password } : sent ? { code } : { sendCode: true }) };
+        ...(sendCode ? { sendCode: true } : { code }) };
       const result = await change<Reply>(securityPath + "/proof", "POST", input);
-      setPassword("");
       setCode("");
       if (result.stage === "approved") done();
       else setSent(true);
@@ -52,24 +49,29 @@ export function IdentityDialog({ request, title, effect, done, cancel }: {
       setError(failure instanceof Error ? failure.message : "No se pudo confirmar tu identidad.");
     } finally { setBusy(false); }
   }
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void confirm(!sent);
+  }
 
   return <dialog ref={panel} className="review-dialog security-dialog" aria-labelledby={titleId}
     onCancel={(event) => { event.preventDefault(); if (!busy) cancel(); }}>
     <div className="review-heading"><h2 id={titleId}>{title}</h2></div>
     <div className="review-content">
       <p>{effect}</p>
-      <form className="account-form" onSubmit={(event) => void confirm(event)}>
+      <form className="account-form" autoComplete="off" onSubmit={submit}>
         {request.purpose === "correction" && <TextField label="Motivo de la corrección" required maxLength={240} value={reason}
           readOnly={sent} onChange={(event) => setReason(event.target.value)} />}
-        {!!methods?.password && <TextField label="Contraseña de tu cuenta" type="password" autoComplete="current-password" required
-          value={password} maxLength={128} onChange={(event) => setPassword(event.target.value)} />}
-        {sent && <TextField label="Código de identidad" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{5}"
-          value={code} onChange={(event) => setCode(event.target.value)} maxLength={5} />}
-        {methods && !methods.password && !methods.email && <Alert tone="error">El correo de verificación todavía requiere configuración.</Alert>}
+        {sent && ["localhost", "127.0.0.1"].includes(window.location.hostname) &&
+          <p className="muted">En desarrollo, el mensaje aparece en el buzón local de KhypuPyme.</p>}
+        {sent && <TextField label="Código de identidad" hint="Escribe o pega los cinco dígitos del mensaje." inputMode="numeric" autoComplete="off"
+          required pattern="[0-9]{5}" value={code} onChange={(event) => setCode(event.target.value.replace(/[^0-9]/g, ""))} maxLength={5} />}
+        {methods && !methods.email && <Alert tone="error">El correo de verificación todavía requiere configuración.</Alert>}
         {error && <Alert tone="error">{error}</Alert>}
         <div className="inline-actions"><Button variant="secondary" disabled={busy} onClick={cancel}>Cancelar</Button>
-          <Button type="submit" disabled={busy || (!methods?.password && !methods?.email)}>
-            {methods?.password || sent ? "Confirmar identidad" : "Enviarme un código de identidad"}</Button></div>
+          {sent && <Button variant="secondary" disabled={busy} onClick={() => void confirm(true)}>Reenviar código</Button>}
+          <Button type="submit" disabled={busy || !methods?.email}>
+            {sent ? "Confirmar identidad" : "Enviarme un código de identidad"}</Button></div>
       </form>
     </div>
   </dialog>;

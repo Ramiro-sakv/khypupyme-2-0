@@ -159,6 +159,7 @@ namespace KhypuPyme.Api.Persistence.Migrations
             modelBuilder.Entity("KhypuPyme.Api.Businesses.AccountSelection", b =>
                 {
                     b.Property<Guid>("OwnerId")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("BusinessId")
@@ -166,7 +167,7 @@ namespace KhypuPyme.Api.Persistence.Migrations
 
                     b.HasKey("OwnerId");
 
-                    b.HasIndex("OwnerId", "BusinessId");
+                    b.HasIndex("BusinessId");
 
                     b.ToTable("account_selections", "khypupyme");
                 });
@@ -205,6 +206,43 @@ namespace KhypuPyme.Api.Persistence.Migrations
                     b.HasIndex("OwnerId", "Name", "Id");
 
                     b.ToTable("businesses", "khypupyme");
+                });
+
+            modelBuilder.Entity("KhypuPyme.Api.Businesses.BusinessMember", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("BusinessId", "AccountId");
+
+                    b.HasIndex("AccountId", "BusinessId");
+
+                    b.HasIndex("OwnerId", "BusinessId");
+
+                    b.ToTable("business_members", "khypupyme", t =>
+                        {
+                            t.HasCheckConstraint("business_members_roles", " \"Role\" IN ('cashier', 'warehouse') AND \"OwnerId\" <> \"AccountId\" ");
+                        });
                 });
 
             modelBuilder.Entity("KhypuPyme.Api.Businesses.BusinessSettings", b =>
@@ -276,6 +314,34 @@ namespace KhypuPyme.Api.Persistence.Migrations
 
                             t.HasCheckConstraint("business_settings_revision", "\"PolicyRevision\" >= 0");
                         });
+                });
+
+            modelBuilder.Entity("KhypuPyme.Api.Businesses.TeamActivity", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("BusinessId", "AccountId", "OperationId");
+
+                    b.HasIndex("BusinessId", "At", "OperationId");
+
+                    b.ToTable("team_activity", "khypupyme");
                 });
 
             modelBuilder.Entity("KhypuPyme.Api.Commerce.BusinessCodeCounter", b =>
@@ -359,7 +425,7 @@ namespace KhypuPyme.Api.Persistence.Migrations
 
                     b.HasKey("AccountId", "Id");
 
-                    b.HasIndex("AccountId", "BusinessId");
+                    b.HasIndex("BusinessId");
 
                     b.ToTable("commerce_receipts", "khypupyme");
                 });
@@ -1688,8 +1754,7 @@ namespace KhypuPyme.Api.Persistence.Migrations
                 {
                     b.HasOne("KhypuPyme.Api.Businesses.Business", null)
                         .WithMany()
-                        .HasForeignKey("OwnerId", "BusinessId")
-                        .HasPrincipalKey("OwnerId", "Id")
+                        .HasForeignKey("BusinessId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -1709,12 +1774,37 @@ namespace KhypuPyme.Api.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction);
                 });
 
+            modelBuilder.Entity("KhypuPyme.Api.Businesses.BusinessMember", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("KhypuPyme.Api.Businesses.Business", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId", "BusinessId")
+                        .HasPrincipalKey("OwnerId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("KhypuPyme.Api.Businesses.BusinessSettings", b =>
                 {
                     b.HasOne("KhypuPyme.Api.Businesses.Business", null)
                         .WithOne()
                         .HasForeignKey("KhypuPyme.Api.Businesses.BusinessSettings", "OwnerId", "BusinessId")
                         .HasPrincipalKey("KhypuPyme.Api.Businesses.Business", "OwnerId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("KhypuPyme.Api.Businesses.TeamActivity", b =>
+                {
+                    b.HasOne("KhypuPyme.Api.Businesses.BusinessMember", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "AccountId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -1739,10 +1829,15 @@ namespace KhypuPyme.Api.Persistence.Migrations
 
             modelBuilder.Entity("KhypuPyme.Api.Commerce.CommerceReceipt", b =>
                 {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("KhypuPyme.Api.Businesses.Business", null)
                         .WithMany()
-                        .HasForeignKey("AccountId", "BusinessId")
-                        .HasPrincipalKey("OwnerId", "Id")
+                        .HasForeignKey("BusinessId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

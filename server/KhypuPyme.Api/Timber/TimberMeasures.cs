@@ -9,6 +9,7 @@ namespace KhypuPyme.Api.Timber;
 public sealed record TimberDimensions(long LengthMicros, long ThicknessMicros, long WidthMicros);
 public sealed record TimberPrices(string Species, long SuperShortMinor, long ShortMinor, long LongMinor);
 public sealed record TimberStockInfo(TimberDimensions Timber, int Stock, long ValueMinor);
+public sealed record TimberShortage(Guid ProductId, string Name, string Code, TimberDimensions Timber);
 
 internal sealed class TimberStock : IBusinessRecord
 {
@@ -37,11 +38,14 @@ internal static class TimberMeasures
     }
 
     // El largo determina la categoría supercorta, corta o larga y la tarifa asociada a esa especie.
-    public static long Rate(Product product, TimberDimensions dimensions) => (dimensions.LengthMicros / Foot) switch
+    public static long Rate(Product product, TimberDimensions dimensions) =>
+        Rate(dimensions.LengthMicros, product.SuperShortMinor!.Value, product.ShortMinor!.Value, product.LongMinor!.Value);
+
+    public static long Rate(long length, long superShort, long shortRate, long longRate) => (length / Foot) switch
     {
-        <= 2 => product.SuperShortMinor!.Value,
-        <= 6 => product.ShortMinor!.Value,
-        _ => product.LongMinor!.Value,
+        <= 2 => superShort,
+        <= 6 => shortRate,
+        _ => longRate,
     };
 
     // Multiplica dimensiones y piezas en un tipo entero grande. Un volumen puede exceder el rango de long.
@@ -51,11 +55,13 @@ internal static class TimberMeasures
     // Convierte el volumen a pies tablares, aplica la tarifa y redondea el importe final a centavos.
     public static long Total(BigInteger volume, long rate)
     {
-        var numerator = volume * rate;
-        var rounded = (numerator * 2 + BoardFoot) / (BoardFoot * 2);
+        var rounded = Value(volume * rate);
         if (rounded > CommerceRules.Limit) throw new CommerceFailure("El subtotal de madera supera el límite.");
         return (long)rounded;
     }
+
+    // Recibe la suma de volúmenes ponderados por sus tarifas y redondea una vez para toda la existencia.
+    public static BigInteger Value(BigInteger pricedVolume) => (pricedVolume * 2 + BoardFoot) / (BoardFoot * 2);
 
     public static string Describe(TimberDimensions d) =>
         $"{d.LengthMicros / Foot}′ ({d.LengthMicros / 1_000_000m:0.######} mm) · "

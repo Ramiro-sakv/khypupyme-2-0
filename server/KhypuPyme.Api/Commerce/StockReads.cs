@@ -205,8 +205,9 @@ internal sealed class StockReads(KhypuPymeDbContext db, StoreReads store, TimePr
         var pageIds = await CommerceReads.PageAsync(availability.OrderBy(x => x.Product.Name).ThenBy(x => x.Product.Id)
             .Select(x => new { x.Product.Id, x.Status }), page, ct);
         var ids = pageIds.Items.Select(x => x.Id).ToArray();
-        var documents = await store.Describe(db.Set<Product>().AsNoTracking().Where(x => ids.Contains(x.Id)))
-            .ToDictionaryAsync(x => x.Id, ct);
+        var productsOnPage = await store.Describe(db.Set<Product>().AsNoTracking().Where(x => ids.Contains(x.Id)))
+            .ToArrayAsync(ct);
+        var documents = (await store.WithInventoryValuesAsync(productsOnPage, ct)).ToDictionary(x => x.Id);
         return new(pageIds.Items.Select(x => new WarehouseItem(documents[x.Id], x.Status)).ToArray(), pageIds.HasMore);
     }
 

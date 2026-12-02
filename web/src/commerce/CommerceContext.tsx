@@ -16,17 +16,19 @@ type Approval = { record: PendingRecord; resolve: () => void; reject: (error: Er
 type Workspace = {
   path: string; scope: string; practice?: boolean; revision: number; ready: boolean; busy: boolean; pending?: PendingRecord;
   readOnly: boolean;
+  staffRole?: string;
   confirmation?: Confirmation;
   execute: (command: CommandInput, draft?: DraftStamp) => Promise<CommandResult>;
   showDocument: (id: string) => void;
 };
 const Context = createContext<Workspace | null>(null);
 
-export function CommerceProvider({ accountId, businessId, businessName, children, showDocument, practice, onConfirmed, readOnly = false }: {
+export function CommerceProvider({ accountId, businessId, businessName, children, showDocument, practice, onConfirmed, readOnly = false, staffRole }: {
   accountId: string; businessId: string; children: ReactNode; showDocument: (id: string) => void;
   businessName: string;
   practice?: boolean; onConfirmed?: (result: CommandResult) => void;
   readOnly?: boolean;
+  staffRole?: string;
 }) {
   const path = commercePath(businessId, practice);
   const scope = accountId + ":" + businessId;
@@ -167,7 +169,7 @@ export function CommerceProvider({ accountId, businessId, businessName, children
     finally { setBusy(false); }
   }
 
-  return <Context.Provider value={{ path, scope, practice, revision, ready, busy, pending, confirmation, execute, showDocument, readOnly }}>
+  return <Context.Provider value={{ path, scope, practice, revision, ready, busy, pending, confirmation, execute, showDocument, readOnly, staffRole }}>
     {approval && <IdentityDialog key={approval.record.command.operationId} title={approval.record.command.kind === "configure-business" ? "Autorizar reglas del negocio" : "Autorizar corrección"}
       effect={correctionEffect(businessName, approval.record.command)}
       request={{ id: approval.record.command.operationId, purpose: "correction", businessId,

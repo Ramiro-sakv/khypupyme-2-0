@@ -92,7 +92,13 @@ try {
     assert.equal(invoice.lines.reduce((sum, row) => sum + row.costMinor, 0), amount);
     assert.ok(invoice.lines.every((row) => row.unitMinor === 1100 && row.details.timberCostUnit === "board-foot"));
   }
-  assert.equal((await request(scope + "/products/" + demonstration, 200)).valueMinor, 95_333);
+  const saved = await request(scope + "/products/" + demonstration, 200);
+  assert.equal(saved.valueMinor, 95_333);
+  assert.equal(saved.estimatedSaleMinor, "86667");
+  const warehouse = await request(scope + "/warehouse?search=Costo%20por%20pie%20tablar", 200);
+  assert.equal(warehouse.items[0].product.estimatedSaleMinor, saved.estimatedSaleMinor);
+  const catalog = await request(scope + "/products?search=Costo%20por%20pie%20tablar&inventoryValue=true", 200);
+  assert.equal(catalog.items[0].estimatedSaleMinor, saved.estimatedSaleMinor);
   const repeated = await request(scope + "/availability", 200, "POST", { lines: [
     line(demonstration, 1, 1100, d(10, 2, 4)), line(demonstration, 3, 1100, d(10, 2, 4)),
   ] });
@@ -109,6 +115,9 @@ try {
   console.log("Sicomoro: compró 10 a Bs 50, vendió 2 por Bs 200 y quedaron 8 de 2″ × 6″ × 10′.");
 
   await run(scope, { kind: "purchase", method: "transfer", lines: [line(pine, 3, 5000, pine4), line(oak, 5, 6000, oak7)] });
+  const tiers = (await run(scope, product("Madera de tres largos", "Cedro", "CD-001"))).entityId;
+  await run(scope, { kind: "purchase", method: "transfer", lines: [2, 5, 10].map((length) => line(tiers, 1, 5000, d(length, 2, 6))) });
+  assert.equal((await request(scope + "/products/" + tiers, 200)).estimatedSaleMinor, "16100");
   const rejected = await run(scope, { kind: "sale", method: "cash", lines: [line(pine, 1, 1000, pine6), line(pine, 4, 1000, pine4)] }, 409);
   assert.match(rejected.detail, /4″.*disponibles 3, faltan 1/);
   assert.equal((await stock(scope, pine, "?length=" + pine6.lengthMicros + "&thickness=" + pine6.thicknessMicros + "&widths=" + pine6.widthMicros)).items[0].stock, 8);
@@ -208,6 +217,6 @@ try {
   const sql = 'DELETE FROM khypupyme."AspNetUsers" WHERE "NormalizedEmail"=upper(\'' + email + '\'); ' +
     'DELETE FROM khypupyme.email_challenges WHERE "Email"=upper(\'' + email + '\');';
   execFileSync(process.env.KHYPU_TEST_PSQL,
-    ["-X", "-w", "-h", "127.0.0.1", "-p", "5432", "-U", "khypupyme2_test_owner", "-d", "khypupyme2_test", "-v", "ON_ERROR_STOP=1", "-c", sql],
+    ["-X", "-w", "-h", "127.0.0.1", "-p", process.env.KHYPU_TEST_PG_PORT ?? "5432", "-U", "khypupyme2_test_owner", "-d", "khypupyme2_test", "-v", "ON_ERROR_STOP=1", "-c", sql],
     { env: { ...process.env, PGPASSWORD: owner }, stdio: ["ignore", "ignore", "pipe"] });
 }

@@ -13,10 +13,12 @@ internal sealed class LicenseAccess(KhypuPymeDbContext db)
     // Comprueba si el instante actual está cubierto. Con la licencia vencida, este control bloquea el comando que lo requiere.
     public async Task RequireAsync(Guid owner, Guid business, DateTimeOffset now, CancellationToken ct)
     {
-        if (await db.Set<AccountTrial>().AnyAsync(x => x.OwnerId == owner && x.FirstBusinessId == business &&
-                x.StartedAt <= now && x.EndsAt > now, ct) ||
-            await Payments(owner, business).AnyAsync(x => x.State == "approved" && x.AccessFrom <= now && x.AccessUntil > now, ct))
-            return;
-        throw new CommerceFailure("El negocio está en modo de consulta. Activa un plan para registrar operaciones.", 403);
+        if (!await ActiveAsync(owner, business, now, ct))
+            throw new CommerceFailure("El negocio está en modo de consulta. Activa un plan para registrar operaciones.", 403);
     }
+
+    public async Task<bool> ActiveAsync(Guid owner, Guid business, DateTimeOffset now, CancellationToken ct) =>
+        await db.Set<AccountTrial>().AnyAsync(x => x.OwnerId == owner && x.FirstBusinessId == business &&
+            x.StartedAt <= now && x.EndsAt > now, ct) ||
+        await Payments(owner, business).AnyAsync(x => x.State == "approved" && x.AccessFrom <= now && x.AccessUntil > now, ct);
 }

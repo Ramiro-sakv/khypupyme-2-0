@@ -2,6 +2,7 @@ using KhypuPyme.Api.Businesses;
 using KhypuPyme.Api.Timber;
 using KhypuPyme.Api.Retail;
 using KhypuPyme.Api.Services;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -200,8 +201,8 @@ internal static class CommerceModel
         var receipts = model.Entity<CommerceReceipt>();
         receipts.ToTable("commerce_receipts");
         receipts.HasKey(x => new { x.AccountId, x.Id });
-        receipts.HasOne<Business>().WithMany().HasPrincipalKey(x => new { x.OwnerId, x.Id })
-            .HasForeignKey(x => new { x.AccountId, x.BusinessId });
+        receipts.HasOne<Business>().WithMany().HasForeignKey(x => x.BusinessId);
+        receipts.HasOne<IdentityUser<Guid>>().WithMany().HasForeignKey(x => x.AccountId);
     }
 
     // Reúne la configuración común de las tablas comerciales, incluida su relación con el negocio al que pertenecen.

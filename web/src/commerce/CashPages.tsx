@@ -1,21 +1,30 @@
 // Contiene los recorridos de Caja, gastos y fiados. Su contexto común conecta las acciones con el negocio abierto.
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { components } from "../api/schema";
 import { OperationHeading } from "./OperationHeading";
 import { Alert, Button, Card, DataTable, SelectField, TextField } from "../ui/Primitives";
 import { useCommerce, useCommerceData } from "./CommerceContext";
 import { CommerceHeading, LoadFeedback, NoRecords, OperationForm, Pages, PaymentField, SearchForm, useCommercialForm } from "./CommerceUi";
 import { EntryList } from "./Documents";
-import { bob, editableMoney, parseMoney, timestamp } from "./models";
+import { bob, dateLabel, methodLabel, parseMoney, reportResult, timestamp } from "./models";
 import type { CashStatus, Customer, Page, Receivable } from "./models";
 
-export function CashPage({ allowAdjustments = true }: { allowAdjustments?: boolean }) {
-  const { readOnly, showDocument } = useCommerce();
+export function CashPage({ allowAdjustments = true, focus }: { allowAdjustments?: boolean; focus?: string }) {
+  const { readOnly, showDocument, staffRole } = useCommerce();
   const cash = useCommerceData<CashStatus>("/cash");
+  const day = useCommerceData<components["schemas"]["CashDay"]>(staffRole ? null : "/cash/day");
+  const closePanel = useRef<HTMLDetailsElement>(null);
   const session = cash.data?.session;
   const opened = session && !session.closedAt;
+  const needsCount = focus === "cierre" && !!opened;
+  useEffect(() => {
+    if (needsCount && closePanel.current) closePanel.current.querySelector("summary")?.focus();
+  }, [needsCount]);
   return <div className="commerce-stack">
-    <OperationHeading area="cash" title="Caja" description="Controla el efectivo de tu turno y consulta las sesiones anteriores." />
+    <OperationHeading area="cash" title="Caja" description="Revisa los cobros del día, concilia el efectivo y consulta las sesiones anteriores.">
+      <Button variant="secondary" onClick={() => { cash.reload(); day.reload(); }}>Actualizar cifras</Button>
+    </OperationHeading>
     {!cash.data ? <LoadFeedback {...cash} /> : <>
       <div className="cash-workbench">
         <Card className="cash-status-panel">
@@ -37,9 +46,9 @@ export function CashPage({ allowAdjustments = true }: { allowAdjustments?: boole
         </Card>
         <div className="cash-actions">
           {opened ? <>
-            <details className="trade-help" key={session.id}>
+            <details className="trade-help" key={session.id} ref={closePanel} open={needsCount || undefined}>
               <summary>Cerrar y conciliar caja</summary>
-              <CashEditor key={session.expectedMinor} session={session} />
+              <CashEditor key={session.expectedMinor} session={session} allowDifference={!staffRole} />
             </details>
             {!readOnly && allowAdjustments && <details className="trade-help">
               <summary>Aporte o retiro de efectivo</summary>
@@ -48,9 +57,32 @@ export function CashPage({ allowAdjustments = true }: { allowAdjustments?: boole
           </> : !readOnly && <CashEditor session={null} />}
         </div>
       </div>
-      <CashLedger current={session ?? null} />
+      {!staffRole && <><DailyCash day={day} /><CashLedger current={session ?? null} /></>}
     </>}
   </div>;
+}
+
+const paymentMethods = ["cash", "qr", "transfer"] as const;
+function DailyCash({ day }: { day: ReturnType<typeof useCommerceData<components["schemas"]["CashDay"]>> }) {
+  return <Card className="cash-day">
+    <h2>Cierre del día</h2>
+    {!day.data ? <LoadFeedback {...day} /> : <>
+      <p>{dateLabel(day.data.date)} · Hora de Bolivia</p>
+      <DataTable caption="Dinero registrado por medio de pago" columns={["Medio", "Entradas", "Salidas", "Neto"]}
+        rows={paymentMethods.map((method) => {
+          const payment = day.data!.payments.find((row) => row.method === method);
+          const inflow = payment?.inMinor ?? 0;
+          const outflow = payment?.outMinor ?? 0;
+          return { id: method, cells: [methodLabel(method), bob(inflow), bob(outflow), bob(inflow - outflow)] };
+        })} />
+      <p>El fondo inicial se ve en la sesión de Caja. Los fiados ingresan a este resumen al cobrarse.</p>
+      <dl className="cash-metrics">
+        <div><dt>Compras de mercadería</dt><dd>{bob(day.data.result.purchasesMinor)}</dd></div>
+        <div><dt>Gastos operativos netos</dt><dd>{bob(day.data.result.expensesMinor)}</dd></div>
+        <div><dt>Resultado estimado</dt><dd>{bob(reportResult(day.data.result))}</dd></div>
+      </dl>
+    </>}
+  </Card>;
 }
 
 type CashSession = NonNullable<CashStatus["session"]>;
@@ -116,24 +148,24 @@ function CashAdjustment({ session, onDone }: { session: string; onDone: (id: str
 }
 
 // El formulario cambia según haya una sesión abierta. Abrir pide el fondo inicial y cerrar pide el efectivo contado.
-function CashEditor({ session }: { session: CashStatus["session"] }) {
-  const [amount, setAmount] = useState(session ? editableMoney(session.expectedMinor) : "0");
+function CashEditor({ session, allowDifference = true }: { session: CashStatus["session"]; allowDifference?: boolean }) {
+  const [amount, setAmount] = useState(session ? "" : "0");
   const [note, setNote] = useState("");
   const form = useCommercialForm(!!session);
   const counted = parseMoney(amount);
   const difference = counted !== null && session ? counted - session.expectedMinor : 0;
 
-  return <OperationForm title={session ? "Cerrar caja" : "Abrir caja"} error={form.error} blocked={form.blocked}
+  return <OperationForm title={session ? "Cerrar caja" : "Abrir caja"} error={form.error} blocked={form.blocked || difference !== 0 && !allowDifference}
     action={session ? "Confirmar cierre" : "Confirmar apertura"} onSubmit={(event) => {
       event.preventDefault();
       void form.submit(() => {
         if (counted === null) throw new Error("Indica un importe con hasta dos decimales.");
-        return { kind: session ? "close-cash" : "open-cash", sourceId: session?.id, amountMinor: counted, note };
+        return { kind: session ? "close-cash" : "open-cash", sourceId: session?.id, expectedCashMinor: session?.expectedMinor, amountMinor: counted, note };
       }, () => undefined);
     }}>
     <TextField label={session ? "Efectivo contado (Bs)" : "Fondo inicial (Bs)"} inputMode="decimal" value={amount} required
       onChange={(event) => setAmount(event.target.value)} />
-    {difference !== 0 && <Alert>Diferencia de {bob(difference)}. Indica el motivo para cerrar.</Alert>}
+    {difference !== 0 && <Alert>Diferencia de {bob(difference)}. {allowDifference ? "Indica el motivo para cerrar." : "El dueño debe hacer el cierre con diferencia."}</Alert>}
     <TextField label={difference === 0 ? "Referencia (opcional)" : "Motivo de la diferencia"} required={difference !== 0}
       maxLength={240} value={note} onChange={(event) => setNote(event.target.value)} />
   </OperationForm>;
@@ -193,7 +225,7 @@ export function ReceivablesPage({ allowManual = true }: { allowManual?: boolean 
               <Button variant="secondary" onClick={() => showDocument(debt.saleId)}>{debt.manual ? "Ver fiado" : "Ver venta"}</Button>
               {!readOnly && debt.balanceMinor > 0 && <>
                 <Button onClick={() => { setCharging(debt); setCreating(false); setVoiding(undefined); }}>Cobrar saldo</Button>
-                {debt.manual && <Button variant="plain" onClick={() => { setVoiding(debt); setCharging(undefined); setCreating(false); }}>Anular fiado</Button>}
+                {allowManual && debt.manual && <Button variant="plain" onClick={() => { setVoiding(debt); setCharging(undefined); setCreating(false); }}>Anular fiado</Button>}
               </>}
             </div>,
           ] }))} />}

@@ -109,6 +109,8 @@ try {
   await request(clothes + "/warehouse/" + soda + "/movements", 404);
   const warehouse = await request(store + "/warehouse?search=BEB-24&status=available", 200);
   assert.equal(warehouse.items[0].product.id, soda);
+  assert.equal(warehouse.items[0].product.estimatedSaleMinor, "21500");
+  await request(clothes + "/products/" + soda, 404);
   await post(store, { kind: "hold-lot", entityId: soda, code: "SEGUNDO", note: "Sello por verificar" });
   assert.equal((await request(store + "/warehouse?attention=held", 200)).items[0].product.id, soda);
   await post(store, { kind: "release-lot", entityId: soda, code: "SEGUNDO", note: "Sello confirmado" });
@@ -128,6 +130,7 @@ try {
   assert.equal(invoice.lines.find((item) => item.productId === rice).details.baseQuantity, 453.59237);
   assert.equal((await product(store, rice)).sellableStock, 1546.40763);
   assert.equal((await product(store, juice)).sellableStock, 2500);
+  assert.equal((await product(store, juice)).estimatedSaleMinor, "2000");
   const riceLine = invoice.lines.find((item) => item.productId === rice);
   const moved = await post(store, { kind: "return", sourceId: invoice.id, method: "qr", note: "Media libra",
     lines: [{ ...measured(rice, "0.5", "lb"), originalLineId: riceLine.lineId }] });

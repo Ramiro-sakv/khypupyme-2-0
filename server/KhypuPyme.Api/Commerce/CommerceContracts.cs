@@ -21,7 +21,8 @@ public sealed record CommerceCommand(
     FurnitureDimensions? FurnitureProduct = null, TileProfile? TileProduct = null, CementSetup? CementProduct = null, DeliveryInput? Delivery = null,
     bool? ServiceProduct = null, WorkInput? Work = null, WorkRevision? WorkLink = null, string? WorkState = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VariantInput[]? Variants = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OperatingPolicyInput? Policy = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OperatingPolicyInput? Policy = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? ExpectedCashMinor = null);
 
 public sealed record VariantInput(Guid Id, string? Code, string Size, string Color, long AmountMinor);
 
@@ -38,11 +39,13 @@ public sealed record CommandResult(Guid OperationId, string Kind, Guid EntityId)
 public sealed record CommercePage<T>(T[] Items, bool HasMore);
 public sealed record ProductInfo(Guid Id, string Name, string Code, long PriceMinor, int Stock, long ValueMinor, bool Active, TimberPrices? Timber,
     RetailProfile? Retail, ApparelProfile? Apparel, EquipmentProfile? Equipment, decimal? MeasuredStock, decimal? SellableStock,
-    CosmeticProfile? Cosmetic, ProductSpecialty? Specialty, bool IsService);
+    CosmeticProfile? Cosmetic, ProductSpecialty? Specialty, bool IsService, string? EstimatedSaleMinor = null);
 public sealed record CustomerInfo(Guid Id, string Name, string Phone, string? Code = null);
 public sealed record CashInfo(Guid Id, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt,
     long OpeningMinor, long ExpectedMinor, long? CountedMinor);
 public sealed record CashStatus(CashInfo? Session);
+public sealed record CashMethodDay(string Method, long InMinor, long OutMinor);
+public sealed record CashDay(DateOnly Date, ResultDay Result, CashMethodDay[] Payments);
 public sealed record SetupStatus(bool CashStarted, bool CatalogReady, bool Sold);
 public sealed record ReceivableInfo(Guid SaleId, string Number, DateOnly Date, string CustomerName, long OriginalMinor, long BalanceMinor,
     bool Manual, bool Voided);

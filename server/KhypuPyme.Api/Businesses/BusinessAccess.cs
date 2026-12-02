@@ -25,7 +25,7 @@ internal sealed class BusinessAccess(KhypuPymeDbContext db)
         Guid.Parse(http.User.FindFirstValue("sub") ?? http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     public async Task<IDbContextTransaction> OpenAsync(Guid account, Guid? business, CancellationToken ct,
-        IsolationLevel isolation = IsolationLevel.ReadCommitted)
+        IsolationLevel isolation = IsolationLevel.ReadCommitted, bool allowStaff = false)
     {
         // Las reglas de acceso a filas necesitan el contexto dentro de la transacción.
         var transaction = await db.Database.BeginTransactionAsync(isolation, ct);
@@ -33,6 +33,7 @@ internal sealed class BusinessAccess(KhypuPymeDbContext db)
         {
             // Se establece la identidad antes de leer o escribir registros del negocio.
             await SetAsync(account, business, ct);
+            if (allowStaff) await db.Database.ExecuteSqlRawAsync("SELECT set_config('app.staff_scope', 'on', true)", ct);
             return transaction;
         }
         catch

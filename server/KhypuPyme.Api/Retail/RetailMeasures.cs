@@ -79,10 +79,13 @@ internal static partial class RetailMeasures
     // Calcula el importe a partir de la tarifa y la cantidad convertida, con redondeo final a centavos.
     public static long Subtotal(long unitMinor, decimal quantity, decimal priceFactor)
     {
-        var total = Round(unitMinor * Scaled(quantity), Scaled(priceFactor));
+        var total = Value(unitMinor, quantity, priceFactor);
         if (total > Limit) throw new CommerceFailure("El subtotal supera el límite.");
         return (long)total;
     }
+
+    public static BigInteger Value(long unitMinor, decimal quantity, decimal priceFactor) =>
+        Round(unitMinor * Scaled(quantity), Scaled(priceFactor));
 
     // Las capturas admiten tres decimales y la libra aporta otros cinco.
     private static BigInteger Scaled(decimal value) => new(value * 100_000_000m);

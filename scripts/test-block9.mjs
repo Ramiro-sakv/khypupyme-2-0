@@ -252,6 +252,8 @@ try {
   const foreign = await business("Cuenta separada");
   await post(businesses + "/" + foreign + "/plan/trial", undefined, 204);
   const browserProduct = await command(foreign, { kind: "product", name: "Producto del navegador", code: "PR-1", amountMinor: 2000 });
+  if (process.env.KHYPU_TEST_PLAYWRIGHT)
+    await command(foreign, { kind: "quote", lines: [{ productId: browserProduct.entityId, quantity: 2, unitMinor: 2000 }] });
   const otherCookies = new Map(cookies);
   await request(businesses + "/" + sibling, 404);
   await command(sibling, { ...changePolicy, operationId: randomUUID() }, 404);

@@ -38,9 +38,10 @@ public sealed class AccountSelection
 }
 
 public sealed record IndustryOption(string Id, string Name, string Description);
-public sealed record BusinessCard(Guid Id, string Name, string Industry);
+public sealed record BusinessCard(Guid Id, string Name, string Industry, string? Role = null);
 public sealed record BusinessPage(BusinessCard[] Items, bool HasMore);
 public sealed record SelectedBusiness(BusinessCard? Business);
-public sealed record BusinessProfile(Guid Id, string Name, string Industry, string City, string Phone, string? TimberUnits, OperatingPolicy Policy);
+public sealed record BusinessProfile(Guid Id, string Name, string Industry, string City, string Phone, string? TimberUnits, OperatingPolicy Policy,
+    string? Role = null, bool? CanOperate = null);
 public sealed record NewBusiness(Guid Id, string? Name, string? Industry, string? City, string? Phone, string? TimberUnits);
 public sealed record SettingsInput(Guid BusinessId, string? City, string? Phone, string? TimberUnits);

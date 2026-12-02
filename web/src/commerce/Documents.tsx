@@ -32,21 +32,25 @@ export function HistoryPage({ initialKind, allowExport, documents = false, fixed
     {fixedTitle ? <h2>{fixedTitle}</h2> :
       <CommerceHeading title={documents ? "Documentos" : "Historial"}>{allowExport && <ExportRecords />}</CommerceHeading>}
     <Card className="history-filter">
-      <form className="history-toolbar" onSubmit={(event) => {
+      <form className="history-filters" onSubmit={(event) => {
         event.preventDefault();
         setFilters({ ...draft, search: draft.search.trim() });
       }}>
-        {!fixedTitle && <SelectField label="Tipo de operación" value={kind} onChange={(event) => setKind(event.target.value)}>
-          <option value="">Todas</option>
-          {(documents ? documentKinds : historyKinds).map((value) => <option key={value} value={value}>{documentName(value)}</option>)}
-        </SelectField>}
-        <TextField label="Desde" type="date" value={draft.from} max={draft.to || undefined}
-          onChange={(event) => setDraft({ ...draft, from: event.target.value })} />
-        <TextField label="Hasta" type="date" value={draft.to} min={draft.from || undefined}
-          onChange={(event) => setDraft({ ...draft, to: event.target.value })} />
-        <TextField label="Número, cliente o referencia" value={draft.search} maxLength={80}
-          onChange={(event) => setDraft({ ...draft, search: event.target.value })} />
-        <Button type="submit" icon="search">Buscar</Button>
+        <div className="history-filter-fields">
+          {!fixedTitle && <SelectField label="Tipo de operación" value={kind} onChange={(event) => setKind(event.target.value)}>
+            <option value="">Todas</option>
+            {(documents ? documentKinds : historyKinds).map((value) => <option key={value} value={value}>{documentName(value)}</option>)}
+          </SelectField>}
+          <TextField label="Desde" type="date" value={draft.from} max={draft.to || undefined}
+            onChange={(event) => setDraft({ ...draft, from: event.target.value })} />
+          <TextField label="Hasta" type="date" value={draft.to} min={draft.from || undefined}
+            onChange={(event) => setDraft({ ...draft, to: event.target.value })} />
+        </div>
+        <div className="history-filter-search">
+          <TextField label="Número, cliente o referencia" value={draft.search} maxLength={80}
+            onChange={(event) => setDraft({ ...draft, search: event.target.value })} />
+          <Button type="submit" icon="search">Buscar</Button>
+        </div>
       </form>
     </Card>
     <EntryList key={JSON.stringify([effectiveKind, filters])} kind={effectiveKind} filters={filters}
@@ -89,7 +93,7 @@ export function DocumentPage({ id, back, convert, openSerial, deliveries, openWo
   const data = useCommerceData<EntryDocument>("/documents/" + id);
   const document = data.data;
   const amount = document && documentAmount(document);
-  const { showDocument } = useCommerce();
+  const { showDocument, staffRole } = useCommerce();
   const [error, setError] = useState("");
   const [loadingPdf, setLoadingPdf] = useState(false);
   const [action, setAction] = useState<"return" | "void" | "exchange" | null>(null);
@@ -107,7 +111,7 @@ export function DocumentPage({ id, back, convert, openSerial, deliveries, openWo
       <Button variant="secondary" icon="back" onClick={back}>Volver</Button>
     </CommerceHeading>
     {!document ? <LoadFeedback {...data} /> : <>
-      <Card>
+      <Card className="document-header">
         <div className="page-heading">
           <div><h2>{document.number}</h2><p>{document.businessName} · {dateLabel(document.date)}</p></div>
           <Button icon="document" onClick={() => void savePdf()} disabled={loadingPdf}>{loadingPdf ? "Generando…" : "Guardar PDF"}</Button>
@@ -127,7 +131,7 @@ export function DocumentPage({ id, back, convert, openSerial, deliveries, openWo
           {!!document.cashDeltaMinor && <><dt>Movimiento de caja</dt><dd>{bob(document.cashDeltaMinor)}</dd></>}
           {!!document.debtDeltaMinor && <><dt>Movimiento del fiado</dt><dd>{bob(document.debtDeltaMinor)}</dd></>}
         </dl>
-        {document.sourceId && <Button variant="plain" onClick={() => showDocument(document.sourceId!)}>Ver operación de origen</Button>}
+        {!staffRole && document.sourceId && <Button variant="plain" onClick={() => showDocument(document.sourceId!)}>Ver operación de origen</Button>}
         {document.work && openWork && <Button variant="plain" onClick={() => openWork(document.work!.id)}>
           Ver cita u orden · {document.work.title}</Button>}
       </Card>
@@ -149,7 +153,7 @@ export function DocumentPage({ id, back, convert, openSerial, deliveries, openWo
       {document.containers.length > 0 && <Card><DataTable caption="Envases" columns={["Tipo", "Entrada", "Entregados", "Devueltos", "Saldo del cliente"]}
         rows={document.containers.map((row) => ({ id: row.name, cells: [row.name, row.added, row.delivered, row.returned, row.customerBalance ?? "—"] }))} /></Card>}
       {deliveries && document.kind === "sale" && <DeliveryPanel document={document} />}
-      <div className="inline-actions">
+      {!staffRole && <div className="inline-actions">
         {document.kind === "quote" && !document.linked && <Button onClick={() => convert(document)}>Preparar venta desde la cotización</Button>}
         {["sale", "exchange"].includes(document.kind) && document.lines.some((line) => remainingQuantity(line) > 0) &&
           <Button variant="secondary" onClick={() => setAction("return")}>Registrar devolución</Button>}
@@ -157,7 +161,7 @@ export function DocumentPage({ id, back, convert, openSerial, deliveries, openWo
           <Button onClick={() => setAction("exchange")}>Iniciar cambio</Button>}
         {document.kind === "expense" && !document.linked &&
           <Button variant="secondary" onClick={() => setAction("void")}>Anular gasto</Button>}
-      </div>
+      </div>}
       {action === "return" && <ReturnEditor document={document} close={() => setAction(null)} />}
       {action === "exchange" && <ExchangeEditor document={document} close={() => setAction(null)} />}
       {action === "void" && <VoidEditor document={document} close={() => setAction(null)} />}

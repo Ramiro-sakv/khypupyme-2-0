@@ -14,6 +14,19 @@ jobs:
     name: Compilación, tipos y dependencias
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          # Esta contraseña pertenece solo al contenedor descartable de la prueba.
+          POSTGRES_PASSWORD: local-integration-fixture
+        ports:
+          - '127.0.0.1:55432:5432'
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -32,6 +45,12 @@ jobs:
         run: dotnet restore KhypuPyme.slnx --locked-mode -p:NuGetAuditMode=all -p:NuGetAuditLevel=moderate
       - name: Compilar el servidor y generar OpenAPI
         run: dotnet build KhypuPyme.slnx -c Release --no-restore
+      - name: Probar cuentas, ventas y stock con PostgreSQL 18
+        env:
+          PGPASSWORD: local-integration-fixture
+        run: |
+          dotnet tool restore
+          node scripts/test-postgres-integration.mjs
       - name: Instalar y auditar dependencias web
         run: |
           pnpm --dir web install --frozen-lockfile

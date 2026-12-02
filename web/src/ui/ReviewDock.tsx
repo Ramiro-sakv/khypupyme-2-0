@@ -19,6 +19,7 @@ export function ReviewDock({ total, cartFocus, children, description, operation,
   const slot = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDialogElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   // Este estado controla el tamaño de la barra. Los datos de la operación siguen perteneciendo al componente que creó el carrito.
@@ -88,7 +89,10 @@ export function ReviewDock({ total, cartFocus, children, description, operation,
           </button>
           <div id={actionsId} hidden={minimized}>
             <button type="button" className="ui-button ui-button--primary" ref={trigger} aria-haspopup="dialog"
-              aria-controls={dialogId} onClick={() => panel.current?.showModal()}>Revisar {operation}</button>
+              aria-controls={dialogId} onClick={() => {
+                panel.current?.showModal();
+                if (content.current) content.current.scrollTop = 0;
+              }}>Revisar {operation}</button>
           </div>
         </div>
         {!minimized && description && <p className="review-description">{description}</p>}
@@ -99,7 +103,7 @@ export function ReviewDock({ total, cartFocus, children, description, operation,
         <div><h2 id={title}>Revisar {operation}</h2><p>{total}</p></div>
         <Button icon="close" variant="secondary" onClick={() => panel.current?.close()}>Minimizar</Button>
       </div>
-      <div className="review-content" role="region" aria-label="Detalles para revisar" tabIndex={0}>{children}</div>
+      <div className="review-content" ref={content} role="region" aria-label="Detalles para revisar" tabIndex={0}>{children}</div>
     </dialog>
   </div>;
 }

@@ -33,6 +33,7 @@ public sealed class KhypuPymeDbContext(DbContextOptions<KhypuPymeDbContext> opti
         CommerceModel.Configure(modelBuilder);
         BillingModel.Configure(modelBuilder);
         SecurityModel.Configure(modelBuilder);
+        TeamModel.Configure(modelBuilder);
         // El índice único usa el correo normalizado de Identity para impedir cuentas con el mismo correo escrito con distintas mayúsculas.
         modelBuilder.Entity<IdentityUser<Guid>>().HasIndex(user => user.NormalizedEmail).IsUnique();
 
@@ -99,8 +100,7 @@ public sealed class KhypuPymeDbContext(DbContextOptions<KhypuPymeDbContext> opti
         {
             entry.ToTable("account_selections");
             entry.HasKey(x => x.OwnerId);
-            entry.HasOne<Business>().WithMany().HasPrincipalKey(x => new { x.OwnerId, x.Id })
-                .HasForeignKey(x => new { x.OwnerId, x.BusinessId });
+            entry.HasOne<Business>().WithMany().HasForeignKey(x => x.BusinessId);
         });
     }
 }
