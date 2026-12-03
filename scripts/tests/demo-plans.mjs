@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { authorizeFixture } from "./test-security-fixture.mjs";
+import { authorizeFixture } from "./fixtures/security.mjs";
 
 const auth = "/api/v1/auth";
 const businesses = "/api/v1/businesses";
@@ -98,7 +98,7 @@ try {
   const sale = await command(first, saleInput);
   assert.equal((await commercial(first, "/cash")).session.expectedMinor, 15000);
   if (process.env.KHYPU_TEST_WINDOWS) {
-    await (await import("./test-pilot-windows.mjs")).checkWindows({ email, password, business: first });
+    await (await import("./browser/pilot-windows.mjs")).checkWindows({ email, password, business: first });
     await command(first, { kind: "purchase", method: "transfer", lines: [{ productId: product, unitMinor: 2500, quantity: 1 }] });
   }
 
@@ -203,7 +203,7 @@ try {
   await begin(first, "1-year", "demo-visa", randomUUID(), 404);
   await commercial(first, "/export", 404);
   if (process.env.KHYPU_TEST_PLAYWRIGHT)
-    await (await import("./test-block8-browser.mjs")).checkBrowser(firstCookies, { first, secondary, browserBusiness },
+    await (await import("./browser/demo-plans.mjs")).checkBrowser(firstCookies, { first, secondary, browserBusiness },
       { cookies, id: ownTrial }, { email, password });
 } finally {
   const emails = " IN (upper('" + email + "'), upper('" + otherEmail + "'));";

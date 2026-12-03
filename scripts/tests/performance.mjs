@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
-import { activateBusiness } from "./test-billing-fixture.mjs";
+import { activateBusiness } from "./fixtures/billing.mjs";
 
 const api = "http://127.0.0.1:5183";
 const auth = "/api/v1/auth";

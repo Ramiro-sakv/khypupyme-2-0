@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { activateBusiness } from "./test-billing-fixture.mjs";
-import { readSecurityCode } from "./test-security-fixture.mjs";
+import { activateBusiness } from "./fixtures/billing.mjs";
+import { readSecurityCode } from "./fixtures/security.mjs";
 
 const base = "http://127.0.0.1:5183";
 const auth = "/api/v1/auth";

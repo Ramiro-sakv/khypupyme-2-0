@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { activateBusiness } from "./test-billing-fixture.mjs";
+import { activateBusiness } from "./fixtures/billing.mjs";
 import { readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { authorizeFixture } from "./test-security-fixture.mjs";
+import { authorizeFixture } from "./fixtures/security.mjs";
 
 const auth = "/api/v1/auth";
 const businesses = "/api/v1/businesses";
@@ -250,7 +250,7 @@ try {
   assert.equal((await product(crafts, finished)).stock, 2);
   console.log("Artesanía: venta de una pieza lista separada del encargo y su entrega.");
 
-  if (process.env.KHYPU_TEST_PLAYWRIGHT) await (await import("./test-block7d-browser.mjs")).checkBrowser(cookies,
+  if (process.env.KHYPU_TEST_PLAYWRIGHT) await (await import("./browser/service-orders.mjs")).checkBrowser(cookies,
     Object.fromEntries(Object.entries(locations).map(([key, path]) => [key, path.split("/").at(-2)])));
 } finally {
   const sql = 'DELETE FROM khypupyme."AspNetUsers" WHERE "NormalizedEmail"=upper(\'' + email + '\'); ' +

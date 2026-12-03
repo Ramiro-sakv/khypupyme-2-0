@@ -6,7 +6,7 @@ import { Alert, Button, TextField } from "../ui/Primitives";
 import { ReviewDock } from "../ui/ReviewDock";
 import { ContainerFields } from "../retail/Containers";
 import type { useContainerBalances } from "../retail/Containers";
-import { CustomerEditor } from "./CatalogPage";
+import { CustomerEditor } from "./CustomerEditor";
 import { useCommerceData } from "./CommerceContext";
 import { LoadFeedback, Pages, PaymentField, SearchForm } from "./CommerceUi";
 import { bob, dateLabel } from "./models";

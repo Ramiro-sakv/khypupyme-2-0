@@ -303,7 +303,7 @@ try {
   console.log("Cuenta: revocación de sesiones web e instaladas y solicitud de baja persistente; acceso suspendido e historial conservado.");
 
   if (process.env.KHYPU_TEST_PLAYWRIGHT)
-    await (await import("./test-block9-browser.mjs")).checkBrowser(otherCookies, foreign, browserProduct.entityId,
+    await (await import("./browser/security-and-removal.mjs")).checkBrowser(otherCookies, foreign, browserProduct.entityId,
       () => codeFor(otherEmail, "delete-business"));
 
   cookies.clear();

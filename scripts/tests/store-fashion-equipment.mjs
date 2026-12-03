@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { activateBusiness } from "./test-billing-fixture.mjs";
+import { activateBusiness } from "./fixtures/billing.mjs";
 import { readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { authorizeFixture } from "./test-security-fixture.mjs";
+import { authorizeFixture } from "./fixtures/security.mjs";
 
 const auth = "/api/v1/auth";
 const businesses = "/api/v1/businesses";
@@ -218,7 +218,7 @@ try {
   assert.deepEqual(await post(clothes, { ...batch, variants }), saved);
   assert.deepEqual((await request(clothes + "/variants?model=Modelo%20conjunto", 200)).map((row) => row.stock), [0, 0]);
   console.log("Electrodomésticos: duplicados bloqueados, venta por serie, garantía en historial, inspección y liberación aisladas.");
-  if (process.env.KHYPU_TEST_PLAYWRIGHT) await (await import("./test-block6-browser.mjs")).checkBrowser(cookies,
+  if (process.env.KHYPU_TEST_PLAYWRIGHT) await (await import("./browser/store-fashion-equipment.mjs")).checkBrowser(cookies,
     { store: store.split("/").at(-2), clothes: clothes.split("/").at(-2), appliances: appliances.split("/").at(-2) }, password);
 } finally {
   const sql = 'DELETE FROM khypupyme."AspNetUsers" WHERE "NormalizedEmail"=upper(\'' + email + '\'); ' +

@@ -1,14 +1,14 @@
-// Contiene los recorridos de Caja, gastos y fiados. Su contexto común conecta las acciones con el negocio abierto.
+// Consulta la Caja del negocio y reúne los formularios de apertura, movimientos y cierre.
 
 import { useEffect, useRef, useState } from "react";
 import type { components } from "../api/schema";
 import { OperationHeading } from "./OperationHeading";
 import { Alert, Button, Card, DataTable, SelectField, TextField } from "../ui/Primitives";
 import { useCommerce, useCommerceData } from "./CommerceContext";
-import { CommerceHeading, LoadFeedback, NoRecords, OperationForm, Pages, PaymentField, SearchForm, useCommercialForm } from "./CommerceUi";
+import { LoadFeedback, NoRecords, OperationForm, Pages, useCommercialForm } from "./CommerceUi";
 import { EntryList } from "./Documents";
 import { bob, dateLabel, methodLabel, parseMoney, reportResult, timestamp } from "./models";
-import type { CashStatus, Customer, Page, Receivable } from "./models";
+import type { CashStatus, Page } from "./models";
 
 export function CashPage({ allowAdjustments = true, focus }: { allowAdjustments?: boolean; focus?: string }) {
   const { readOnly, showDocument, staffRole } = useCommerce();
@@ -168,121 +168,5 @@ function CashEditor({ session, allowDifference = true }: { session: CashStatus["
     {difference !== 0 && <Alert>Diferencia de {bob(difference)}. {allowDifference ? "Indica el motivo para cerrar." : "El dueño debe hacer el cierre con diferencia."}</Alert>}
     <TextField label={difference === 0 ? "Referencia (opcional)" : "Motivo de la diferencia"} required={difference !== 0}
       maxLength={240} value={note} onChange={(event) => setNote(event.target.value)} />
-  </OperationForm>;
-}
-
-// Permite consultar y registrar gastos separados de las compras de mercadería.
-export function ExpensesPage() {
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
-  const [method, setMethod] = useState("cash");
-  const form = useCommercialForm();
-  const { showDocument } = useCommerce();
-  return <div className="commerce-stack">
-    <CommerceHeading title="Gastos" />
-    <OperationForm title="Registrar gasto operativo" error={form.error} blocked={form.blocked} action="Confirmar gasto"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void form.submit(() => {
-          const amountMinor = parseMoney(amount);
-          if (!amountMinor) throw new Error("Indica un importe mayor a cero con hasta dos decimales.");
-          return { kind: "expense", amountMinor, note, method };
-        }, (result) => { setAmount(""); setNote(""); showDocument(result.entityId); });
-      }}>
-      <TextField label="Concepto del gasto" value={note} required maxLength={240} onChange={(event) => setNote(event.target.value)} />
-      <TextField label="Importe (Bs)" value={amount} required inputMode="decimal" onChange={(event) => setAmount(event.target.value)} />
-      <PaymentField value={method} onChange={setMethod} />
-    </OperationForm>
-    <EntryList kind="expenses" caption="Gastos y anulaciones" />
-  </div>;
-}
-
-// Muestra deudas del negocio y abre los recorridos para registrar o cobrar un fiado.
-export function ReceivablesPage({ allowManual = true }: { allowManual?: boolean }) {
-  const [paid, setPaid] = useState(false);
-  const [index, setIndex] = useState(1);
-  const [charging, setCharging] = useState<Receivable>();
-  const [creating, setCreating] = useState(false);
-  const [voiding, setVoiding] = useState<Receivable>();
-  const data = useCommerceData<Page<Receivable>>("/debts?" + new URLSearchParams({ paid: String(paid), page: String(index) }));
-  const { showDocument, readOnly } = useCommerce();
-  return <div className="commerce-stack">
-    <CommerceHeading title="Fiados">{!readOnly && allowManual && <Button icon="plus" onClick={() => {
-      setCreating(true); setCharging(undefined); setVoiding(undefined);
-    }}>Registrar fiado manual</Button>}</CommerceHeading>
-    {creating && <ManualDebt onClose={() => setCreating(false)} />}
-    {voiding && <ManualDebt key={voiding.saleId} existing={voiding} onClose={() => setVoiding(undefined)} />}
-    {charging && <CollectEditor key={charging.saleId} debt={charging} close={() => setCharging(undefined)} />}
-    <Card>
-      <label className="trade-check"><input type="checkbox" checked={paid} onChange={(event) => {
-        setPaid(event.target.checked); setIndex(1); setCharging(undefined); setVoiding(undefined);
-      }} />Ver fiados saldados y anulados</label>
-      {!data.data ? <LoadFeedback {...data} /> : data.data.items.length === 0 ? <NoRecords /> :
-        <DataTable caption={paid ? "Saldados y anulados" : "Saldos pendientes"} columns={["Cliente", "Importe original", "Saldo", "Acciones"]}
-          rows={data.data.items.map((debt) => ({ id: debt.saleId, cells: [
-            <div>{debt.customerName}<small className="record-secondary">{debt.number}{debt.voided ? " · Anulado" : ""}</small></div>,
-            bob(debt.originalMinor), bob(debt.balanceMinor), <div className="inline-actions">
-              <Button variant="secondary" onClick={() => showDocument(debt.saleId)}>{debt.manual ? "Ver fiado" : "Ver venta"}</Button>
-              {!readOnly && debt.balanceMinor > 0 && <>
-                <Button onClick={() => { setCharging(debt); setCreating(false); setVoiding(undefined); }}>Cobrar saldo</Button>
-                {allowManual && debt.manual && <Button variant="plain" onClick={() => { setVoiding(debt); setCharging(undefined); setCreating(false); }}>Anular fiado</Button>}
-              </>}
-            </div>,
-          ] }))} />}
-      <Pages index={index} hasMore={data.data?.hasMore} onChange={setIndex} />
-    </Card>
-  </div>;
-}
-
-function ManualDebt({ existing, onClose }: { existing?: Receivable; onClose: () => void }) {
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [customer, setCustomer] = useState<Customer>();
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
-  const { showDocument } = useCommerce();
-  const customers = useCommerceData<Page<Customer>>(existing ? null : "/customers?" + new URLSearchParams({ search, page: String(page) }));
-  const form = useCommercialForm();
-  return <>
-    {!existing && <Card>
-      <SearchForm label="Buscar cliente del fiado" onSearch={(value) => { setSearch(value); setPage(1); }} />
-      {!customers.data ? <LoadFeedback {...customers} /> : customers.data.items.length === 0 ? <p>Sin clientes en esta búsqueda.</p> :
-        <div className="inline-actions">{customers.data.items.map((item) => <Button key={item.id} variant="secondary"
-          aria-pressed={customer?.id === item.id} onClick={() => setCustomer(item)}>{item.name}</Button>)}</div>}
-      <Pages index={page} hasMore={customers.data?.hasMore} onChange={setPage} />
-    </Card>}
-    <OperationForm title={existing ? "Anular " + existing.number : "Registrar fiado sin venta"} onClose={onClose}
-      error={form.error} blocked={form.blocked || (!existing && !customer)} action={existing ? "Confirmar anulación" : "Confirmar fiado"}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void form.submit(() => {
-          if (existing) return { kind: "void-debt", sourceId: existing.saleId, note };
-          const parsed = parseMoney(amount);
-          if (!parsed || !customer) throw new Error("Elige un cliente y un importe positivo. [400]");
-          return { kind: "manual-debt", customerId: customer.id, amountMinor: parsed, note };
-        }, (result) => { onClose(); showDocument(result.entityId); });
-      }}>
-      <p>{existing ? existing.customerName + " · Se anulará el saldo de " + bob(existing.balanceMinor) :
-        customer ? "Cliente · " + customer.name : "Selecciona un cliente registrado."}</p>
-      {!existing && <TextField label="Importe (Bs)" inputMode="decimal" required value={amount} onChange={(event) => setAmount(event.target.value)} />}
-      <TextField label={existing ? "Motivo de anulación" : "Concepto del fiado"} required maxLength={240} value={note}
-        onChange={(event) => setNote(event.target.value)} />
-    </OperationForm>
-  </>;
-}
-
-// Prepara el cobro del saldo mostrado. La API comprueba el importe vigente antes de cerrar la deuda.
-function CollectEditor({ debt, close }: { debt: Receivable; close: () => void }) {
-  const [method, setMethod] = useState("cash");
-  const { showDocument } = useCommerce();
-  const form = useCommercialForm();
-  return <OperationForm title={"Cobrar a " + debt.customerName} onClose={close} error={form.error} blocked={form.blocked}
-    action="Confirmar cobro completo" onSubmit={(event) => {
-      event.preventDefault();
-      void form.submit(() => ({ kind: "collect", sourceId: debt.saleId, amountMinor: debt.balanceMinor, method }),
-        (result) => { close(); showDocument(result.entityId); });
-    }}>
-    <p>Saldo a cobrar <strong>{bob(debt.balanceMinor)}</strong> · {debt.number}</p>
-    <PaymentField value={method} onChange={setMethod} />
   </OperationForm>;
 }

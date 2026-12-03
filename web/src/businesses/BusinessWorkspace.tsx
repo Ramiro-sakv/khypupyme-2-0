@@ -36,10 +36,10 @@ const TradePage = lazy(loadTradePage);
 if (tradeViews.has(new URLSearchParams(window.location.search).get("vista") ?? ""))
   void loadTradePage().catch(() => undefined);
 const CatalogPage = lazy(() => import("../commerce/CatalogPage").then((page) => ({ default: page.CatalogPage })));
-const CustomersPage = lazy(() => import("../commerce/CatalogPage").then((page) => ({ default: page.CustomersPage })));
-const CashPage = lazy(() => import("../commerce/CashPages").then((page) => ({ default: page.CashPage })));
-const ExpensesPage = lazy(() => import("../commerce/CashPages").then((page) => ({ default: page.ExpensesPage })));
-const ReceivablesPage = lazy(() => import("../commerce/CashPages").then((page) => ({ default: page.ReceivablesPage })));
+const CustomersPage = lazy(() => import("../commerce/CustomersPage").then((page) => ({ default: page.CustomersPage })));
+const CashPage = lazy(() => import("../commerce/CashPage").then((page) => ({ default: page.CashPage })));
+const ExpensesPage = lazy(() => import("../commerce/ExpensesPage").then((page) => ({ default: page.ExpensesPage })));
+const ReceivablesPage = lazy(() => import("../commerce/ReceivablesPage").then((page) => ({ default: page.ReceivablesPage })));
 const DocumentPage = lazy(() => import("../commerce/Documents").then((page) => ({ default: page.DocumentPage })));
 const HistoryPage = lazy(() => import("../commerce/Documents").then((page) => ({ default: page.HistoryPage })));
 const ReportsPage = lazy(() => import("../commerce/ReportsPage").then((page) => ({ default: page.ReportsPage })));

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { activateBusiness } from "./test-billing-fixture.mjs";
+import { activateBusiness } from "./fixtures/billing.mjs";
 import { readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { authorizeFixture } from "./test-security-fixture.mjs";
+import { authorizeFixture } from "./fixtures/security.mjs";
 
 const auth = "/api/v1/auth";
 const businesses = "/api/v1/businesses";
@@ -187,7 +187,7 @@ try {
   assert.equal((await product(cement, bag)).sellableStock, 1);
   console.log("Cemento: abrir dos bolsas de 50 kg trasladó 100 kg y Bs 100 del lote sin cambiar el informe ni la caja.");
 
-  if (process.env.KHYPU_TEST_PLAYWRIGHT) await (await import("./test-block7c-browser.mjs")).checkBrowser(cookies,
+  if (process.env.KHYPU_TEST_PLAYWRIGHT) await (await import("./browser/materials-and-deliveries.mjs")).checkBrowser(cookies,
     Object.fromEntries(Object.entries({ furniture, ceramics, cement }).map(([key, path]) => [key, path.split("/").at(-2)])), password);
 } finally {
   const sql = 'DELETE FROM khypupyme."AspNetUsers" WHERE "NormalizedEmail"=upper(\'' + email + '\'); ' +

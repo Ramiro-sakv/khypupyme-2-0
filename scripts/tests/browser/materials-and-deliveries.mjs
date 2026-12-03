@@ -1,4 +1,4 @@
-import { confirmIdentityByEmail } from "./test-security-fixture.mjs";
+import { confirmIdentityByEmail } from "../fixtures/security.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";

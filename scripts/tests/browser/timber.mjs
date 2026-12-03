@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-import { timberLabel } from "../web/src/timber/measures.ts";
+import { timberLabel } from "../../../web/src/timber/measures.ts";
 
 export async function checkBrowser(cookies, available = 7) {
   const module = await import(pathToFileURL(process.env.KHYPU_TEST_PLAYWRIGHT).href);

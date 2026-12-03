@@ -4,29 +4,29 @@ import { useEffect, useRef, useState } from "react";
 import { get } from "../api/client";
 import { Alert, Button, Card, DataTable, EmptyState, TextField } from "../ui/Primitives";
 import { Icon } from "../ui/Icon";
-import { TradeHelp } from "../businesses/BusinessHelp";
 import type { FormEvent } from "react";
+import { TradeCatalog } from "./TradeCatalog";
 import { TradeReview } from "./TradeReview";
 import { prepareTradeCart } from "./tradeCart";
 import type { TradeDraft, TradeKind, TradeLine } from "./tradeCart";
 import { OperationHeading } from "./OperationHeading";
 import { HistoryPage } from "./Documents";
 import type { OperatingPolicy } from "../businesses/models";
-import { useCommerce, useCommerceData } from "./CommerceContext";
-import { CommerceHeading, LoadFeedback, NoRecords, Pages, SearchForm, useCommercialForm } from "./CommerceUi";
+import { useCommerce } from "./CommerceContext";
+import { CommerceHeading, LoadFeedback, useCommercialForm } from "./CommerceUi";
 import { bob, editableMoney } from "./models";
-import type { CommandLine, EntryDocument, Page, Product } from "./models";
+import type { CommandLine, EntryDocument, Product } from "./models";
 import { useDraft } from "./useDraft";
 import { TimberFields } from "../timber/TimberFields";
 import { displayMeasure, timberRate, unitsOf } from "../timber/measures";
 import type { TimberUnits } from "../timber/measures";
 import { stockKey } from "../timber/trade";
 import { StockFeedback, useStockCheck } from "./stock";
-import { BarcodeField, MeasuredFields, SerialPicker, VariantMatrix, equivalence } from "../retail/TradeFields";
-import { productAvailability, unitLabels } from "../retail/measures";
+import { MeasuredFields, SerialPicker, equivalence } from "../retail/TradeFields";
+import { unitLabels } from "../retail/measures";
 import { prepareContainerMoves, useContainerBalances } from "../retail/Containers";
 import { PetLotField } from "../retail/PetLots";
-import { CompatibilityFilter, emptyVehicle, searchLabel, SpecialtySummary, vehicleQuery } from "../retail/SpecialtyFields";
+import { SpecialtySummary } from "../retail/SpecialtyFields";
 import { PrintingFields } from "../retail/PrintingFields";
 import { TileFields } from "../retail/MaterialFields";
 import type { Work } from "../services/work";
@@ -55,10 +55,6 @@ export function TradePage({ kind, proposal, dismissProposal, onHistory, units = 
   const draftKey = workspace.scope + ":" + kind + (work ? ":work:" + work.id : "");
   const { value, update: saveDraft, ready, error, flush, reload } = useDraft(draftKey, work ? { ...initialDraft, note: work.title,
     lines: workService ? [{ id: workService.id, name: workService.name, quantity: "1", priceMinor: workService.priceMinor, cost: "" }] : [] } : initialDraft);
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [selectedModel, setSelectedModel] = useState("");
-  const [vehicle, setVehicle] = useState(emptyVehicle);
   const [acknowledged, setAcknowledged] = useState("");
   const [stockVersion, setStockVersion] = useState(0);
 
@@ -77,9 +73,6 @@ export function TradePage({ kind, proposal, dismissProposal, onHistory, units = 
   const cart = useRef<HTMLHeadingElement>(null);
   const stockIn = kind === "stock-in";
   const isPurchase = kind === "purchase" || stockIn;
-  const products = useCommerceData<Page<Product>>("/products?" + new URLSearchParams({ active: "true", search, page: String(page),
-    ...(isPurchase ? { service: "false" } : {}),
-    ...(industry === "spareParts" ? vehicleQuery(vehicle) : {}) }));
   // Pide en un solo lote las fichas vigentes de todos los productos del borrador.
   const current = useCurrentProducts([...new Set(value.lines.map((line) => line.id))].join(","));
   const form = useCommercialForm();
@@ -241,50 +234,10 @@ export function TradePage({ kind, proposal, dismissProposal, onHistory, units = 
       </div>
     </Card>}
     <div className="trade-split">
-      <Card className="trade-catalog">
-        <div className="page-heading">
-          <h2 className="trade-catalog-heading">{industry === "timber" ? "Madera y medidas" : "Productos"}</h2>
-          {value.lines.length > 0 && <Button variant="plain" icon="cart" onClick={() => cart.current?.focus()}>
-            Ir al carrito
-          </Button>}
-        </div>
-        <SearchForm instant label={searchLabel(industry)}
-          onSearch={(query) => { setSearch(query); setPage(1); setSelectedModel(""); }} />
-        <BarcodeField add={add} disabled={frozen} focus={scan}
-          accepts={(product) => !isPurchase || (!product.isService && !product.specialty?.printing && !product.specialty?.material?.cement?.isBulk)} />
-        {industry === "spareParts" && <CompatibilityFilter onChange={(filter) => { setVehicle(filter); setPage(1); }} />}
-        {!stockIn && <TradeHelp industry={industry} />}
-        {!products.data ? <LoadFeedback {...products} /> : products.data.items.length === 0 ? <>
-          <NoRecords>{search ? "Prueba otro nombre, especie o código." : "Crea un producto en Inventario para añadirlo aquí."}</NoRecords>
-          {!search && onOpenCatalog && <Button variant="secondary" icon="grid" onClick={onOpenCatalog}>Ir a inventario</Button>}
-        </> :
-          <ul className="trade-products trade-product-grid">
-            {products.data.items.filter((product, index, all) => (!isPurchase || (!product.specialty?.printing && !product.specialty?.material?.cement?.isBulk)) && (!product.apparel ||
-              all.findIndex((item) => item.apparel?.model.toUpperCase() === product.apparel?.model.toUpperCase()) === index))
-              .map((product) => <li key={product.id}>
-              <button type="button" className="trade-product" disabled={frozen || (product.timber ? value.lines.length >= 100 :
-                !product.apparel && commercialGroups >= 20 && !lines.some((item) => item.line.id === product.id))}
-                onClick={() => product.apparel ? setSelectedModel(product.apparel.model) : add(product)}>
-                <div className="trade-product-name"><strong>{product.apparel?.model ?? product.name}</strong><Icon name="plus" /></div>
-                {product.apparel ? <span>Elegir talla y color</span> : <>
-                  <span>{product.timber?.species && product.timber.species + " · "}{product.code}</span>
-                  <span className="trade-stock">{!product.isService && (product.retail ? !product.sellableStock : !product.stock) ? "Sin stock" : productAvailability(product) + (product.specialty?.printing || product.isService ? "" : " disponibles")}{product.timber ? " por medidas" : ""}</span>
-                  {(product.timber
-                    ? <span className="trade-price timber-rates">
-                      <span>1–2 pies · {bob(product.timber.superShortMinor)}</span>
-                      <span>3–6 pies · {bob(product.timber.shortMinor)}</span>
-                      <span>7–20 pies · {bob(product.timber.longMinor)}</span>
-                      <small>Por pie tablar</small>
-                    </span>
-                    : !isPurchase && <span className="trade-price">{bob(product.priceMinor)}</span>)}
-                </>}
-              </button>
-            </li>)}
-          </ul>}
-        <Pages index={page} hasMore={products.data?.hasMore} onChange={setPage} />
-        {isPurchase && products.data?.items.some((product) => product.specialty?.printing) && <p>Los servicios de impresión se cobran desde Ventas.</p>}
-        {selectedModel && <VariantMatrix model={selectedModel} choose={add} disabled={frozen} />}
-      </Card>
+      <TradeCatalog industry={industry} isPurchase={isPurchase} stockIn={stockIn} frozen={frozen} scan={scan}
+        hasItems={value.lines.length > 0} add={add} focusCart={() => cart.current?.focus()} onOpenCatalog={onOpenCatalog}
+        canAdd={(product) => product.timber ? value.lines.length < 100 :
+          !!product.apparel || commercialGroups < 20 || lines.some((item) => item.line.id === product.id)} />
       <Card className="trade-cart">
         <div className="page-heading">
           <h2 ref={cart} tabIndex={-1}>Carrito</h2>

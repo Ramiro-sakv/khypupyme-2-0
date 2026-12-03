@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { activateBusiness } from "./test-billing-fixture.mjs";
+import { activateBusiness } from "./fixtures/billing.mjs";
 import { readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { authorizeFixture } from "./test-security-fixture.mjs";
+import { authorizeFixture } from "./fixtures/security.mjs";
 
 const auth = "/api/v1/auth";
 const businesses = "/api/v1/businesses";
@@ -180,7 +180,7 @@ try {
   await sell(pets, [measured(food, "0.6", "kg", 2000, "BOLSA-B")], 409);
   assert.equal((await product(pets, food)).sellableStock, 2500);
   console.log("Mascotas: fraccionamiento con lote elegido, vencimiento y costo de la bolsa de origen, rechazo del faltante de ese lote.");
-  if (process.env.KHYPU_TEST_PLAYWRIGHT) await (await import("./test-block7a-browser.mjs")).checkBrowser(cookies,
+  if (process.env.KHYPU_TEST_PLAYWRIGHT) await (await import("./browser/daily-retail.mjs")).checkBrowser(cookies,
     { grocery: grocery.split("/").at(-2), beverages: beverages.split("/").at(-2),
       cosmetics: cosmetics.split("/").at(-2), pets: pets.split("/").at(-2) }, password);
 } finally {

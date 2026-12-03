@@ -50,7 +50,7 @@ jobs:
           PGPASSWORD: local-integration-fixture
         run: |
           dotnet tool restore
-          node scripts/test-postgres-integration.mjs
+          node scripts/tests/postgres-integration.mjs
       - name: Instalar y auditar dependencias web
         run: |
           pnpm --dir web install --frozen-lockfile

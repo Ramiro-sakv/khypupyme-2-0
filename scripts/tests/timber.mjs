@@ -3,8 +3,8 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { authorizeFixture } from "./test-security-fixture.mjs";
-import { captureTimber, timberVolume } from "../web/src/timber/measures.ts";
+import { authorizeFixture } from "./fixtures/security.mjs";
+import { captureTimber, timberVolume } from "../../web/src/timber/measures.ts";
 
 const auth = "/api/v1/auth";
 const businesses = "/api/v1/businesses";
@@ -211,7 +211,7 @@ try {
   assert.notEqual(restart.sandboxId, started.sandboxId);
   await control("abandon", restart.revision);
   console.log("Práctica: pausada, reanudada, completada, limpiada y reiniciada sin tocar el negocio real.");
-  if (process.env.KHYPU_TEST_PLAYWRIGHT) await (await import("./test-block5-browser.mjs")).checkBrowser(cookies,
+  if (process.env.KHYPU_TEST_PLAYWRIGHT) await (await import("./browser/timber.mjs")).checkBrowser(cookies,
     originalStock.find((row) => row.timber.widthMicros === pine6.widthMicros).stock);
 } finally {
   const sql = 'DELETE FROM khypupyme."AspNetUsers" WHERE "NormalizedEmail"=upper(\'' + email + '\'); ' +

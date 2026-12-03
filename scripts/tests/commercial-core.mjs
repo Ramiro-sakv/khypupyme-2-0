@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { activateBusiness } from "./test-billing-fixture.mjs";
+import { activateBusiness } from "./fixtures/billing.mjs";
 import { readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { authorizeFixture } from "./test-security-fixture.mjs";
+import { authorizeFixture } from "./fixtures/security.mjs";
 
 const auth = "/api/v1/auth";
 const businesses = "/api/v1/businesses";
@@ -218,10 +218,10 @@ try {
   console.log("Confirmados ajustes protegidos, fiado manual, filtros de documentos y avance inicial sin mezclar saldos ni negocios.");
   if (process.env.KHYPU_TEST_PLAYWRIGHT) {
     if (process.env.KHYPU_TEST_SHARED_PILOT === "1") {
-      await (await import("./test-shared-pilot-browser.mjs")).checkSharedPilot({ email, password, createBusiness,
+      await (await import("./browser/shared-pilot.mjs")).checkSharedPilot({ email, password, createBusiness,
         seed: (path, body) => post(body, 200, path) });
     } else {
-      await (await import("./test-polish-browser.mjs")).checkPolish(cookies, scope.split("/").at(-2), confirmed.number, (await entry(purchase.entityId)).number);
+      await (await import("./browser/workspace.mjs")).checkPolish(cookies, scope.split("/").at(-2), confirmed.number, (await entry(purchase.entityId)).number);
     }
   }
 } finally {

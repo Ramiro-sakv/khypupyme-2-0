@@ -123,8 +123,8 @@ Para seguir una venta, abre [Program.cs](server/KhypuPyme.Api/Program.cs) y busc
 hasta `ExecuteAsync` en [CommerceService.cs](server/KhypuPyme.Api/Commerce/CommerceService.cs).
 La venta llega a `SellAsync` en [TradeOperations.cs](server/KhypuPyme.Api/Commerce/TradeOperations.cs).
 Ahí puedes ver por qué se vuelve a comprobar el stock al confirmar y cómo se guarda el movimiento
-junto con la venta. [CommerceModel.cs](server/KhypuPyme.Api/Commerce/CommerceModel.cs) indica en qué
-tablas se guarda. En pgAdmin, expande `khypupyme2_dev` → **Schemas** → `khypupyme` → **Tables**.
+junto con la venta. [CommerceModel.cs](server/KhypuPyme.Api/Commerce/CommerceModel.cs) conecta las configuraciones
+por inventario, operaciones y rubros. Allí puedes ubicar las tablas. En pgAdmin, expande `khypupyme2_dev` → **Schemas** → `khypupyme` → **Tables**.
 
 En `Persistence/Migrations`, `Up` aplica un cambio de esquema y `Down` describe su reversión.
 El prefijo numérico indica el orden. Los archivos `*.Designer.cs` y `*ModelSnapshot.cs`
@@ -168,6 +168,20 @@ Lee primero los comentarios de `paths`, luego busca `CommerceCommand` y
 define [generate-api.mjs](web/scripts/generate-api.mjs).
 `android` y `src-tauri` empaquetan la interfaz para Android y Windows. Los
 recursos gráficos están en `web/src/assets`.
+
+## Dónde viven los scripts
+
+| Carpeta | Responsabilidad |
+| --- | --- |
+| [scripts/dev](scripts/dev) | Arranque de la API y de la web compilada en Windows. |
+| [scripts/db](scripts/db) | Bases locales, versiones del esquema, permisos y respaldos. |
+| [scripts/tests](scripts/tests) | Pruebas por tema, recorridos del navegador y utilidades de prueba. |
+| [scripts/pilot](scripts/pilot) | Preparación de datos ficticios e instaladores para el piloto. |
+
+Los comandos habituales de PowerShell siguen disponibles directamente en `scripts`.
+[Test-Block4.ps1](scripts/Test-Block4.ps1) acepta los mismos identificadores de
+bloque. [scenarios.json](scripts/tests/scenarios.json) vincula esos identificadores
+con los archivos de cada tema.
 
 ## Comprobar
 

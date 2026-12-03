@@ -1,4 +1,4 @@
-import { confirmIdentityByEmail } from "./test-security-fixture.mjs";
+import { confirmIdentityByEmail } from "../fixtures/security.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
