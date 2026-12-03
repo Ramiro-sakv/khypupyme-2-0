@@ -5,6 +5,7 @@ using KhypuPyme.Api.Billing;
 using KhypuPyme.Api.Persistence;
 using Microsoft.EntityFrameworkCore;
 
+// La pantalla Mis negocios usa estas rutas para listar, crear y recordar el último negocio de la cuenta.
 namespace KhypuPyme.Api.Businesses;
 
 internal static class BusinessEndpoints
@@ -20,8 +21,10 @@ internal static class BusinessEndpoints
         writes.MapPost("", CreateAsync).Produces<BusinessProfile>();
         writes.MapPut("/{id:guid}/selection", SelectAsync);
         writes.MapPut("/{id:guid}/settings", UpdateSettingsAsync);
+        TeamEndpoints.Map(group, writes);
     }
 
+    // Aplica la búsqueda y la paginación al listado que puede ver la cuenta. La interfaz recibe solo la página solicitada.
     private static async Task<IResult> GetPageAsync(string? search, int? page, HttpContext http,
         BusinessAccess access, KhypuPymeDbContext db, CancellationToken ct)
     {
@@ -30,7 +33,8 @@ internal static class BusinessEndpoints
         if (number < 1 || number > 1000 || search?.Length > 80)
             return AuthErrors.Fail("Selecciona una página válida y busca hasta 80 caracteres.");
 
-        await using var transaction = await access.OpenAsync(BusinessAccess.AccountId(http), null, ct);
+        var account = BusinessAccess.AccountId(http);
+        await using var transaction = await access.OpenAsync(account, null, ct, allowStaff: true);
         var query = access.VisibleBusinesses().AsNoTracking().Where(item => item.PracticeOriginId == null);
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -41,34 +45,47 @@ internal static class BusinessEndpoints
         const int pageSize = 20;
         var items = await query.OrderBy(item => item.Name).ThenBy(item => item.Id)
             .Skip((number - 1) * pageSize).Take(pageSize + 1)
-            .Select(item => new BusinessCard(item.Id, item.Name, item.Industry)).ToArrayAsync(ct);
+            .Select(item => new BusinessCard(item.Id, item.Name, item.Industry, db.Set<BusinessMember>()
+                .Where(x => x.BusinessId == item.Id && x.AccountId == account && x.RevokedAt == null)
+                .Select(x => x.Role).FirstOrDefault())).ToArrayAsync(ct);
         return Results.Ok(new BusinessPage(items.Take(pageSize).ToArray(), items.Length > pageSize));
     }
 
+    // Recupera el último negocio elegido por esta cuenta. Esa preferencia permite volver al lugar de trabajo.
     private static async Task<IResult> GetLastAsync(HttpContext http, BusinessAccess access, KhypuPymeDbContext db, CancellationToken ct)
     {
         http.Response.Headers.CacheControl = "no-store";
         var owner = BusinessAccess.AccountId(http);
-        await using var transaction = await access.OpenAsync(owner, null, ct);
+        await using var transaction = await access.OpenAsync(owner, null, ct, allowStaff: true);
         var business = await (from selection in db.AccountSelections
-                              join item in access.VisibleBusinesses() on new { selection.OwnerId, Id = selection.BusinessId }
-                                equals new { item.OwnerId, item.Id }
+                              join item in access.VisibleBusinesses() on selection.BusinessId equals item.Id
                               where selection.OwnerId == owner && item.PracticeOriginId == null
                               select new BusinessCard(item.Id, item.Name, item.Industry)).FirstOrDefaultAsync(ct);
         return Results.Ok(new SelectedBusiness(business));
     }
 
-    private static async Task<IResult> GetProfileAsync(Guid id, HttpContext http, BusinessAccess access,
-        KhypuPymeDbContext db, CancellationToken ct)
+    // Devuelve el perfil y sus ajustes para que la pantalla se adapte al rubro seleccionado.
+    private static async Task<IResult> GetProfileAsync(Guid id, HttpContext http, BusinessAccess access, LicenseAccess license,
+        TimeProvider clock, KhypuPymeDbContext db, CancellationToken ct)
     {
         http.Response.Headers.CacheControl = "no-store";
-        await using var transaction = await access.OpenAsync(BusinessAccess.AccountId(http), id, ct);
+        var account = BusinessAccess.AccountId(http);
+        await using var transaction = await access.OpenAsync(account, id, ct, allowStaff: true);
         var business = await access.VisibleBusinesses().SingleOrDefaultAsync(x => x.Id == id && x.PracticeOriginId == null, ct);
         if (business is null) return Results.NotFound();
         var settings = await db.BusinessSettings.SingleAsync(x => x.BusinessId == id, ct);
-        return Results.Ok(Profile(business, settings));
+        var role = await StaffPermissions.RoleAsync(db, business, account, ct);
+        return Results.Ok(Profile(business, settings) with
+        {
+            Role = role,
+            Policy = role == StaffPermissions.Cashier
+                ? settings.Policy() with { MaxDiscountPercent = Math.Min(settings.MaxDiscountPercent, StaffPermissions.CashierDiscountLimit) }
+                : settings.Policy(),
+            CanOperate = role is null ? null : await license.ActiveAsync(business.OwnerId, id, clock.GetUtcNow(), ct),
+        });
     }
 
+    // Usa el ID de la solicitud y la huella de su contenido para recuperar un alta repetida. Así reintentar no crea otro negocio.
     private static async Task<IResult> CreateAsync(NewBusiness input, HttpContext http, BusinessAccess access,
         KhypuPymeDbContext db, CancellationToken ct)
     {
@@ -118,11 +135,12 @@ internal static class BusinessEndpoints
         return Results.Ok(Profile(business, settings));
     }
 
+    // Recuerda el negocio elegido después de comprobar que pertenece a la sesión.
     private static async Task<IResult> SelectAsync(Guid id, HttpContext http, BusinessAccess access,
         KhypuPymeDbContext db, CancellationToken ct)
     {
         var owner = BusinessAccess.AccountId(http);
-        await using var transaction = await access.OpenAsync(owner, id, ct);
+        await using var transaction = await access.OpenAsync(owner, id, ct, allowStaff: true);
         await access.LockSelectionAsync(owner, ct);
         await access.LockBusinessAsync(id, ct);
         if (!await access.VisibleBusinesses().AnyAsync(x => x.Id == id && x.PracticeOriginId == null, ct)) return Results.NotFound();
@@ -132,6 +150,7 @@ internal static class BusinessEndpoints
         return Results.NoContent();
     }
 
+    // Actualiza los campos de presentación del negocio. Las reglas comerciales se guardan mediante BusinessPolicy.
     private static async Task<IResult> UpdateSettingsAsync(Guid id, SettingsInput input, HttpContext http,
         BusinessAccess access, KhypuPymeDbContext db, CancellationToken ct)
     {

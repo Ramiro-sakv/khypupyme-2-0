@@ -1,16 +1,20 @@
+using System.Globalization;
 using System.Linq.Expressions;
+using System.Numerics;
 using KhypuPyme.Api.Commerce;
 using KhypuPyme.Api.Persistence;
 using KhypuPyme.Api.Timber;
 using Microsoft.EntityFrameworkCore;
 using static KhypuPyme.Api.Commerce.CommerceRules;
 
+// Estas consultas llevan al catálogo y al almacén los datos específicos de los rubros, como variantes, lotes y equipos.
 namespace KhypuPyme.Api.Retail;
 
 internal sealed class StoreReads(KhypuPymeDbContext db, TimeProvider clock)
 {
     private DateOnly Today => LocalDate(clock.GetUtcNow());
 
+    // Selecciona los campos que usa la ficha y calcula las existencias vendibles cuando se trabaja por lotes.
     public IQueryable<ProductInfo> Describe(IQueryable<Product> products)
     {
         var today = Today;
@@ -27,12 +31,43 @@ internal sealed class StoreReads(KhypuPymeDbContext db, TimeProvider clock)
             SpecialtyProfiles.Read(x), x.IsService));
     }
 
+    // Valora el saldo vendible a precio de catálogo. Solo consulta las medidas de madera de la página actual.
+    public async Task<ProductInfo[]> WithInventoryValuesAsync(ProductInfo[] products, CancellationToken ct)
+    {
+        var timberIds = products.Where(p => p.Active && p.Timber is not null && p.Stock > 0).Select(p => p.Id).ToArray();
+        // PostgreSQL suma los productos de dimensiones sin pérdida de precisión. El texto conserva enteros mayores que decimal.
+        var totals = timberIds.Length == 0 ? [] : await db.Database.SqlQuery<TimberVolumeByLength>($"""
+            SELECT "ProductId", "LengthMicros",
+                SUM("LengthMicros"::numeric * "ThicknessMicros" * "WidthMicros" * "Stock")::text AS "Volume"
+            FROM khypupyme.timber_stock
+            WHERE "ProductId" = ANY({timberIds}) AND "Stock" > 0
+            GROUP BY "ProductId", "LengthMicros"
+            """).ToArrayAsync(ct);
+        var volumes = totals.ToLookup(row => row.ProductId);
+        return products.Select(p =>
+        {
+            if (p.IsService) return p;
+            var estimate = !p.Active ? BigInteger.Zero : p.Timber is { } rates
+                ? TimberMeasures.Value(volumes[p.Id].Aggregate(BigInteger.Zero, (sum, row) =>
+                    sum + BigInteger.Parse(row.Volume, CultureInfo.InvariantCulture) *
+                    TimberMeasures.Rate(row.LengthMicros, rates.SuperShortMinor, rates.ShortMinor, rates.LongMinor)))
+                : p.Retail is { } profile
+                    ? RetailMeasures.Value(p.PriceMinor, p.SellableStock ?? 0m, RetailMeasures.Factor(profile.Unit, profile, buying: false))
+                    : (BigInteger)p.PriceMinor * p.Stock;
+            return p with { EstimatedSaleMinor = estimate.ToString(CultureInfo.InvariantCulture) };
+        }).ToArray();
+    }
+
+    private sealed record TimberVolumeByLength(Guid ProductId, long LengthMicros, string Volume);
+
+    // Busca el código exacto normalizado de una ficha activa. Este es el recorrido que utiliza el lector de códigos.
     public Task<ProductInfo?> CodeAsync(string? code, CancellationToken ct)
     {
         var key = Text(Text(code, 40, "el código", true).ToUpperInvariant(), 40, "el código", true);
         return Describe(db.Set<Product>().AsNoTracking().Where(x => x.Active && x.NormalizedCode == key)).SingleOrDefaultAsync(ct);
     }
 
+    // Devuelve las combinaciones activas de talla y color de un modelo para construir su matriz.
     public Task<ProductInfo[]> VariantsAsync(string? model, CancellationToken ct)
     {
         var key = Text(model, 80, "el modelo", true).ToUpperInvariant();
@@ -40,6 +75,7 @@ internal sealed class StoreReads(KhypuPymeDbContext db, TimeProvider clock)
             .OrderBy(x => x.Size).ThenBy(x => x.Color)).ToArrayAsync(ct);
     }
 
+    // Amplía la búsqueda por nombre o código con los datos específicos del rubro, como especie, marca o referencia.
     public IQueryable<Product> SearchProducts(IQueryable<Product> query, string? search)
     {
         var term = CommerceReads.Search(search);
@@ -59,6 +95,7 @@ internal sealed class StoreReads(KhypuPymeDbContext db, TimeProvider clock)
         return query;
     }
 
+    // Busca marca, modelo y rango de años dentro de una misma compatibilidad. Así los campos de registros diferentes no producen coincidencias.
     public IQueryable<Product> FilterCompatibility(IQueryable<Product> query, string? brand, string? model, int? year)
     {
         if (brand is null && model is null && year is null) return query;
@@ -71,6 +108,7 @@ internal sealed class StoreReads(KhypuPymeDbContext db, TimeProvider clock)
             (year == null || f.FromYear <= year && f.ToYear >= year)));
     }
 
+    // Lista los lotes del producto y permite distinguir los que se pueden vender en la fecha actual.
     public Task<CommercePage<LotInfo>> LotsAsync(Guid product, string? lot, bool? sellable, int? page, CancellationToken ct)
     {
         var today = Today;
@@ -101,6 +139,7 @@ internal sealed class StoreReads(KhypuPymeDbContext db, TimeProvider clock)
         return CommerceReads.PageAsync(DescribeUnits(serials.OrderBy(x => x.Key)), page, ct, 100);
     }
 
+    // Recupera una unidad por su serie y sus movimientos para revisar en qué operación entró, salió o fue inspeccionada.
     public async Task<UnitHistory?> SerialAsync(string? serial, CancellationToken ct)
     {
         var key = RetailMeasures.SeriesKey(serial);
@@ -116,6 +155,7 @@ internal sealed class StoreReads(KhypuPymeDbContext db, TimeProvider clock)
         return new UnitHistory(unit, history);
     }
 
+    // Resume avisos como reposición y vencimientos para que el negocio sepa dónde tiene que actuar primero.
     public async Task<StoreAttention> AttentionAsync(CancellationToken ct)
     {
         var today = Today;

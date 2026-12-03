@@ -1,3 +1,5 @@
+// Muestra la pestaña flotante y el diálogo de revisión. Cada operación le pasa su total, formulario y destino de foco.
+
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { Button } from "./Primitives";
@@ -17,10 +19,13 @@ export function ReviewDock({ total, cartFocus, children, description, operation,
   const slot = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDialogElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  // Este estado controla el tamaño de la barra. Los datos de la operación siguen perteneciendo al componente que creó el carrito.
   const [minimized, setMinimized] = useState(false);
 
+  // Mide y reserva espacio para que la barra fija no cubra controles. Las medidas cambian al redimensionar u ocultar la barra.
   useLayoutEffect(() => {
     const anchor = slot.current;
     const bar = dock.current;
@@ -62,6 +67,7 @@ export function ReviewDock({ total, cartFocus, children, description, operation,
     };
   }, [visible, minimized]);
 
+  // Tras cerrar la revisión, devuelve el teclado al carrito si sigue en pantalla. Usa el botón de revisión como alternativa.
   function restoreFocus() {
     if (!visible) return;
     const target = cartFocus.current;
@@ -83,7 +89,10 @@ export function ReviewDock({ total, cartFocus, children, description, operation,
           </button>
           <div id={actionsId} hidden={minimized}>
             <button type="button" className="ui-button ui-button--primary" ref={trigger} aria-haspopup="dialog"
-              aria-controls={dialogId} onClick={() => panel.current?.showModal()}>Revisar {operation}</button>
+              aria-controls={dialogId} onClick={() => {
+                panel.current?.showModal();
+                if (content.current) content.current.scrollTop = 0;
+              }}>Revisar {operation}</button>
           </div>
         </div>
         {!minimized && description && <p className="review-description">{description}</p>}
@@ -94,7 +103,7 @@ export function ReviewDock({ total, cartFocus, children, description, operation,
         <div><h2 id={title}>Revisar {operation}</h2><p>{total}</p></div>
         <Button icon="close" variant="secondary" onClick={() => panel.current?.close()}>Minimizar</Button>
       </div>
-      <div className="review-content" role="region" aria-label="Detalles para revisar" tabIndex={0}>{children}</div>
+      <div className="review-content" ref={content} role="region" aria-label="Detalles para revisar" tabIndex={0}>{children}</div>
     </dialog>
   </div>;
 }

@@ -1,7 +1,7 @@
 {
   "name": "khypupyme-web",
   "private": true,
-  "version": "2.0.0-alpha.1",
+  "version": "2.0.0-alpha.3",
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "engines": {
@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "generate:api": "openapi-typescript ../server/KhypuPyme.Api/obj/openapi/khypupyme.json -o src/api/schema.d.ts",
+    "generate:api": "node scripts/generate-api.mjs",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build"
@@ -30,7 +30,7 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
-    "eslint": "10.14.0",
+    "eslint": "10.15.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "openapi-typescript": "7.13.0",
     "typescript": "5.9.3",

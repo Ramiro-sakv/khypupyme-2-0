@@ -1,3 +1,5 @@
+// Controles de madera. Permite consultar el saldo por medida o escribir un grupo de largos, espesores y anchos desde el carrito.
+
 import { useState } from "react";
 import { Alert, Button, Card, DataTable, SelectField, TextField } from "../ui/Primitives";
 import { get } from "../api/client";
@@ -8,8 +10,9 @@ import type { Page, Product } from "../commerce/models";
 import { dimension, displayMeasure, faceUnit, lengthUnit, timberLabel, timberVolume, volumeUnit } from "./measures";
 import type { Capture, Dimensions, StockRow, TimberUnits } from "./measures";
 
-export function TimberStockTable({ product, units, pick, detailed = false }: {
-  product: Pick<Product, "id" | "name">; units: TimberUnits; pick?: (row: StockRow) => void; detailed?: boolean;
+// Usa los filtros visibles para consultar las medidas almacenadas. La pantalla puede ofrecer elegir una fila para la operación actual.
+export function TimberStockTable({ product, units, pick, detailed = false, showCosts = true }: {
+  product: Pick<Product, "id" | "name">; units: TimberUnits; pick?: (row: StockRow) => void; detailed?: boolean; showCosts?: boolean;
 }) {
   const { revision } = useCommerce();
   const [filters, setFilters] = useState({ length: "", thickness: "", width: "", category: "" });
@@ -39,12 +42,13 @@ export function TimberStockTable({ product, units, pick, detailed = false }: {
       <Button type="submit" variant="secondary" icon="search">Filtrar medidas</Button>
     </form>}
     {error && <Alert tone="error">{error}</Alert>}
-    <TimberRows key={[product.id, units, query, revision].join(":")} product={product} units={units} query={query} pick={pick} detailed={detailed} />
+    <TimberRows key={[product.id, units, query, revision].join(":")} product={product} units={units} query={query} pick={pick} detailed={detailed} showCosts={showCosts} />
   </>;
 }
 
-function TimberRows({ product, units, pick, detailed, query }: {
-  product: Pick<Product, "id" | "name">; units: TimberUnits; pick?: (row: StockRow) => void; detailed: boolean; query: string;
+// Presenta las filas con la preferencia de unidades del negocio. Una selección conserva las dimensiones internas del registro.
+function TimberRows({ product, units, pick, detailed, query, showCosts }: {
+  product: Pick<Product, "id" | "name">; units: TimberUnits; pick?: (row: StockRow) => void; detailed: boolean; query: string; showCosts: boolean;
 }) {
   const { path } = useCommerce();
   const [page, setPage] = useState(1);
@@ -70,12 +74,12 @@ function TimberRows({ product, units, pick, detailed, query }: {
       <NoRecords>No hay existencias por medida para {product.name}.</NoRecords> :
       <DataTable caption={"Existencias de " + product.name}
         columns={["Largo (" + lengthUnit(units) + ")", "Espesor (" + faceUnit(units) + ")",
-          "Ancho (" + faceUnit(units) + ")", "Piezas", units === "metric" ? "m³" : "Pies tablares", pick ? "Acción" : "Valor"]}
+          "Ancho (" + faceUnit(units) + ")", "Piezas", units === "metric" ? "m³" : "Pies tablares", ...(pick ? ["Acción"] : showCosts ? ["Valor"] : [])]}
         rows={items.map((row) => ({ id: JSON.stringify(row.timber), cells: [
           displayMeasure(row.timber.lengthMicros, units, "length"), displayMeasure(row.timber.thicknessMicros, units, "face"),
           displayMeasure(row.timber.widthMicros, units, "face"), row.stock,
           timberVolume([{ timber: row.timber, quantity: row.stock }], units),
-          pick ? <Button variant="secondary" onClick={() => pick(row)}>Elegir {timberLabel(row.timber, units)}</Button> : bob(row.valueMinor),
+          ...(pick ? [<Button variant="secondary" onClick={() => pick(row)}>Elegir {timberLabel(row.timber, units)}</Button>] : showCosts ? [bob(row.valueMinor)] : []),
         ] }))} />}
     {detailed ? <>
       {items.length > 0 && <p>{items.length} combinaciones cargadas</p>}
@@ -90,11 +94,12 @@ function TimberRows({ product, units, pick, detailed, query }: {
 export type TimberPreview = { timber: Dimensions; quantity: number; subtotal: number | null;
   requested: number; available?: number };
 
-export function TimberFields({ name, species, productId, capture, onChange, onRemove, cost, costUnit, onCost, disabled, purchase, manualPrice, onPrice, onDuplicate,
+// Muestra captura y desglose en el mismo grupo. Esto permite comprobar piezas, volumen y subtotal antes de abrir Revisar.
+export function TimberFields({ name, species, productId, capture, onChange, onRemove, cost, costUnit, onCost, disabled, purchase, manualPrice, onPrice, onDuplicate, canSetRate = true,
   rows, notices, error, total }: {
   name: string; species: string; productId: string; capture: Capture; onChange: (value: Capture) => void; onRemove: () => void;
   cost: string; costUnit?: "board-foot"; onCost: (value: string) => void; disabled: boolean; purchase: boolean;
-  manualPrice: string; onPrice: (value: string) => void; onDuplicate?: () => void;
+  manualPrice: string; canSetRate?: boolean; onPrice: (value: string) => void; onDuplicate?: () => void;
   rows: TimberPreview[]; notices: string[]; error: string; total: number | null;
 }) {
   const [selecting, setSelecting] = useState(false);
@@ -115,7 +120,7 @@ export function TimberFields({ name, species, productId, capture, onChange, onRe
     onChange({ ...capture, widths });
   }
   return <Card className="timber-group">
-    <div className="page-heading"><div><h3>{name}</h3><p>{species}</p></div>
+    <div className="page-heading timber-group-heading"><div><h3>{name}</h3><p>{species}</p></div>
       <div className="inline-actions">
         {onDuplicate && <Button variant="secondary" onClick={onDuplicate} disabled={disabled}>Duplicar grupo</Button>}
         <Button variant="plain" onClick={onRemove} disabled={disabled}>Quitar grupo</Button>
@@ -141,8 +146,8 @@ export function TimberFields({ name, species, productId, capture, onChange, onRe
     {purchase ? <TextField label={costLabel + " (Bs)"} value={cost} inputMode="decimal" disabled={disabled}
       onChange={(event) => onCost(event.target.value)} /> :
       <div className="timber-price-and-stock">
-        <TextField label="Tarifa pactada por pie tablar (Bs)" hint="Opcional. Si lo dejas vacío se usa la tarifa del catálogo."
-          value={manualPrice} inputMode="decimal" disabled={disabled} onChange={(event) => onPrice(event.target.value)} />
+        {canSetRate && <TextField label="Tarifa pactada por pie tablar (Bs)" hint="Opcional. Si lo dejas vacío se usa la tarifa del catálogo."
+          value={manualPrice} inputMode="decimal" disabled={disabled} onChange={(event) => onPrice(event.target.value)} />}
         <Button variant="secondary" disabled={disabled} onClick={() => setSelecting(!selecting)} aria-expanded={selecting}>
           {selecting ? "Ocultar medidas disponibles" : "Elegir medida disponible"}
         </Button>

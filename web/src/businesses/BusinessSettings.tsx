@@ -1,3 +1,5 @@
+// Agrupa la ficha, preferencias, cuenta y opciones del negocio activo. Cada bloque llama a la acción que le corresponde.
+
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { change } from "../api/client";
@@ -7,6 +9,8 @@ import type { BusinessProfile } from "./models";
 import { BusinessProtection } from "../security/BusinessRemoval";
 import { BusinessOperatingSettings, IndustrySettings } from "./BusinessOperatingSettings";
 import type { BusinessView } from "./BusinessWorkspace";
+import { InstallAppCard } from "./InstallAppCard";
+import { TeamPanel } from "./TeamPanel";
 
 export function BusinessSettings({ profile, industry, openPlan, onRemoved, accountControls, navigate, settingsError, refreshSettings }: {
   profile: BusinessProfile;
@@ -25,6 +29,7 @@ export function BusinessSettings({ profile, industry, openPlan, onRemoved, accou
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // Envía los cambios de la ficha al servidor y espera su resultado antes de considerar guardados los datos.
   async function save(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -74,6 +79,8 @@ export function BusinessSettings({ profile, industry, openPlan, onRemoved, accou
         <Card><h2>Reglas de operación</h2><Alert>Esta versión del servidor aún no admite estas preferencias.</Alert></Card>}
       <IndustrySettings industry={profile.industry} navigate={navigate} />
     </div>
+    <TeamPanel business={profile.id} />
+    <InstallAppCard />
     <Card>{accountControls}</Card>
     <BusinessProtection profile={profile} onRemoved={onRemoved} />
   </div>;

@@ -1,3 +1,5 @@
+// Consulta un periodo y presenta las cifras comerciales devueltas por la API. La exportación usa los datos del informe que se está viendo.
+
 import { useState } from "react";
 import { ReportChart } from "./ReportChart";
 import { Alert, Button, Card, TextField } from "../ui/Primitives";
@@ -47,7 +49,7 @@ export function ReportsPage({ business, practice }: { business: string; practice
           ["Inventario a costo actual", report.stockValueMinor], ["Fiados pendientes actuales", report.receivablesMinor],
         ] as const).map(([title, amount]) => <Card key={title}><h2>{title}</h2><p className="trade-total">{bob(amount)}</p></Card>)}
       </div>
-      <p>El resultado descuenta costo de lo vendido, gastos y pérdidas. Las compras se registran por separado.</p>
+      <p>Una compra añade mercadería al inventario y reduce Caja cuando se paga en efectivo. El resultado descuenta el costo de lo vendido, los gastos operativos y las pérdidas.</p>
       <ReportChart days={report.days} />
     </>}
   </div>;

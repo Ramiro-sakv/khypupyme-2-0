@@ -9,23 +9,27 @@ using KhypuPyme.Api.Security;
 using Microsoft.EntityFrameworkCore;
 using static KhypuPyme.Api.Commerce.CommerceRules;
 
+// Publica las rutas comerciales y convierte los resultados en respuestas HTTP. Los servicios aplican las reglas y coordinan PostgreSQL.
 namespace KhypuPyme.Api.Commerce;
 
 internal static class CommerceEndpoints
 {
     public static void MapCommerce(this WebApplication app)
     {
+        // businessId identifica el negocio que se quiere consultar o modificar.
         MapGroup(app.MapGroup("/api/v1/businesses/{businessId:guid}/commerce"));
+        // La práctica usa una ruta propia y se identifica con PracticeCommerce.
         MapGroup(app.MapGroup("/api/v1/businesses/{businessId:guid}/practice-commerce").WithMetadata(new PracticeCommerce()), practice: true);
     }
 
     private static void MapGroup(RouteGroupBuilder group, bool practice = false)
     {
+        // Las lecturas y las escrituras requieren una sesión de cuenta válida.
         group.WithTags("Comercio").RequireAuthorization("Account");
         var reads = group.MapGroup("").AddEndpointFilter<ReadCommerceScope>();
         reads.MapGet("/products", (string? search, bool? active, string? attention, string? vehicleBrand, string? vehicleModel, int? year,
-            bool? service, int? page, CommerceReads query, CancellationToken ct) =>
-            query.ProductsAsync(search, active, attention, vehicleBrand, vehicleModel, year, service, page, ct)).Produces<CommercePage<ProductInfo>>();
+            bool? service, int? page, bool? inventoryValue, CommerceReads query, CancellationToken ct) =>
+            query.ProductsAsync(search, active, attention, vehicleBrand, vehicleModel, year, service, page, inventoryValue == true, ct)).Produces<CommercePage<ProductInfo>>();
         reads.MapGet("/products/{id:guid}", async (Guid id, CommerceReads service, CancellationToken ct) =>
             Found(await service.ProductAsync(id, ct))).Produces<ProductInfo>();
         reads.MapGet("/products/batch", (Guid businessId, string ids, CommerceReads service, CancellationToken ct) =>
@@ -69,19 +73,24 @@ internal static class CommerceEndpoints
             return await ContainerService.ListAsync(customer, db, ct);
         }).Produces<ContainerInfo[]>();
         reads.MapGet("/timber-stock/{id:guid}", (Guid id, long? length, long? thickness, long? width, string? widths,
-            string? category, int? page, CommerceReads service, CancellationToken ct) =>
-            service.TimberStockAsync(id, length, thickness, width, widths, category, page, ct))
+            string? category, int? page, bool? includeEmpty, CommerceReads service, CancellationToken ct) =>
+            service.TimberStockAsync(id, length, thickness, width, widths, category, page, includeEmpty == true, ct))
             .Produces<CommercePage<TimberStockInfo>>();
         reads.MapGet("/customers", (string? search, int? page, CommerceReads service, CancellationToken ct) =>
             service.CustomersAsync(search, page, ct)).Produces<CommercePage<CustomerInfo>>();
         reads.MapGet("/customers/{id:guid}", async (Guid id, CommerceReads service, CancellationToken ct) =>
             Found(await service.CustomerAsync(id, ct))).Produces<CustomerInfo>();
         reads.MapGet("/history", (string? kind, Guid? cashSession, DateOnly? from, DateOnly? to, string? search,
-            int? page, CommerceReads service, CancellationToken ct) =>
-            service.HistoryAsync(kind, cashSession, from, to, search, page, ct)).Produces<CommercePage<EntryInfo>>();
+            int? page, HttpContext http, CommerceReads service, CancellationToken ct) =>
+            service.HistoryAsync(kind, cashSession, from, to, search, page, ct,
+                http.Items.ContainsKey(typeof(StaffPermissions)) ? BusinessAccess.AccountId(http) : null)).Produces<CommercePage<EntryInfo>>();
         reads.MapGet("/documents/{id:guid}", async (Guid id, CommerceReads service, CancellationToken ct) =>
             Found(await service.DocumentAsync(id, ct))).Produces<EntryDocument>();
         reads.MapGet("/cash", (CommerceReads service, CancellationToken ct) => service.CashAsync(ct)).Produces<CashStatus>();
+        reads.MapGet("/cash/day", (Guid businessId, CommerceReads service, CancellationToken ct) =>
+            service.CashDayAsync(businessId, ct)).Produces<CashDay>();
+        reads.MapGet("/timber-shortages", (int? page, CommerceReads service, CancellationToken ct) =>
+            service.TimberShortagesAsync(page, ct)).Produces<CommercePage<TimberShortage>>();
         reads.MapGet("/cash/sessions", (int? page, CommerceReads service, CancellationToken ct) =>
             service.CashSessionsAsync(page, ct)).Produces<CommercePage<CashInfo>>();
         reads.MapGet("/setup", (Guid businessId, CommerceReads service, CancellationToken ct) =>
@@ -103,7 +112,9 @@ internal static class CommerceEndpoints
                     .Select(x => new AuditInfo(x.OperationId, x.AccountId, x.At, x.Kind, x.Reason, x.EntityId, x.Effect)), page, ct))
                 .Produces<CommercePage<AuditInfo>>();
         }
+        // Para el navegador, el filtro comprueba el token que acompaña al formulario.
         var writes = group.MapGroup("").AddEndpointFilter<CsrfFilter>();
+        // Aquí llega la venta enviada desde el botón Confirmar.
         writes.MapPost("/commands", ExecuteAsync).Produces<CommandResult>();
         writes.MapPost("/commands/{id:guid}/ack", AcknowledgeAsync);
     }
@@ -113,27 +124,39 @@ internal static class CommerceEndpoints
     private static async Task<IResult> ExecuteAsync(Guid businessId, CommerceCommand request, HttpContext http,
         CommerceService service, CancellationToken ct)
     {
+        // El servidor deduce si es una práctica a partir de la ruta que recibió.
         var practice = http.GetEndpoint()?.Metadata.GetMetadata<PracticeCommerce>() is not null;
-        try { return Results.Ok(await service.ExecuteAsync(BusinessAccess.AccountId(http), businessId, request, practice, ct)); }
-        catch (CommerceFailure error) { return AuthErrors.Fail(error.Message, error.Status); }
+        try
+        {
+            // La identidad sale de la sesión autenticada. request contiene los datos de la venta.
+            return Results.Ok(await service.ExecuteAsync(BusinessAccess.AccountId(http), businessId, request, practice, ct));
+        }
+        catch (CommerceFailure error)
+        {
+            // Convierte el rechazo de negocio en una respuesta HTTP. El carrito muestra su mensaje.
+            return AuthErrors.Fail(error.Message, error.Status);
+        }
     }
 
-    private static async Task<IResult> StatusAsync(Guid businessId, Guid id, KhypuPymeDbContext db, CancellationToken ct)
+    // Busca por negocio e identificador de solicitud. La pantalla puede recuperar el recibo de una operación confirmada cuando perdió la respuesta.
+    private static async Task<IResult> StatusAsync(Guid businessId, Guid id, HttpContext http, KhypuPymeDbContext db, CancellationToken ct)
     {
-        var found = await db.Set<CommerceReceipt>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.BusinessId == businessId, ct);
+        var account = BusinessAccess.AccountId(http);
+        var found = await db.Set<CommerceReceipt>().AsNoTracking().SingleOrDefaultAsync(x => x.AccountId == account && x.Id == id && x.BusinessId == businessId, ct);
         return found is null ? Results.NotFound() : Results.Ok(new CommandResult(found.Id, found.Kind, found.EntityId));
     }
 
+    // Anota que el cliente ya recibió el resultado. Conserva el comprobante y permite distinguir resultados confirmados que todavía necesitan recuperación.
     private static async Task<IResult> AcknowledgeAsync(Guid businessId, Guid id, HttpContext http, BusinessAccess access,
         KhypuPymeDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var owner = BusinessAccess.AccountId(http);
-        await using var tx = await access.OpenAsync(owner, businessId, ct);
-        await access.LockBusinessAsync(businessId, ct);
         var practice = http.GetEndpoint()?.Metadata.GetMetadata<PracticeCommerce>() is not null;
+        await using var tx = await access.OpenAsync(owner, businessId, ct, allowStaff: !practice);
+        await access.LockBusinessAsync(businessId, ct);
         if (!await db.Businesses.AnyAsync(x => x.Id == businessId && (x.PracticeOriginId != null) == practice, ct))
             return Results.NotFound();
-        var found = await db.Set<CommerceReceipt>().SingleOrDefaultAsync(x => x.Id == id && x.BusinessId == businessId, ct);
+        var found = await db.Set<CommerceReceipt>().SingleOrDefaultAsync(x => x.AccountId == owner && x.Id == id && x.BusinessId == businessId, ct);
         if (found is null) return Results.NotFound();
         if (found.AcknowledgedAt is null)
         {
@@ -145,6 +168,7 @@ internal static class CommerceEndpoints
     }
 }
 
+// Abre el contexto autorizado de las lecturas y comprueba si la ruta pertenece a práctica o al negocio habitual. La transacción mantiene una vista consistente durante la consulta.
 internal sealed class ReadCommerceScope(BusinessAccess access, KhypuPymeDbContext db) : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
@@ -154,10 +178,50 @@ internal sealed class ReadCommerceScope(BusinessAccess access, KhypuPymeDbContex
         var ct = http.RequestAborted;
         var practice = http.GetEndpoint()?.Metadata.GetMetadata<PracticeCommerce>() is not null;
         http.Response.Headers.CacheControl = "no-store";
-        await using var tx = await access.OpenAsync(BusinessAccess.AccountId(http), business, ct, IsolationLevel.RepeatableRead);
+        var account = BusinessAccess.AccountId(http);
+        await using var tx = await access.OpenAsync(account, business, ct, IsolationLevel.RepeatableRead, allowStaff: !practice);
         var allowed = await db.Businesses.SingleOrDefaultAsync(x => x.Id == business && (x.PracticeOriginId != null) == practice, ct);
         if (allowed is null || await access.DeletingAsync(allowed.PracticeOriginId ?? allowed.Id, ct)) return Results.NotFound();
-        try { return await next(context); }
+        var delegated = allowed.OwnerId != account;
+        if (delegated)
+        {
+            const string prefix = "/api/v1/businesses/{businessId:guid}/commerce";
+            var route = (http.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "";
+            var endpoint = route.StartsWith(prefix, StringComparison.Ordinal) ? route[prefix.Length..] : "";
+            var role = await StaffPermissions.RoleAsync(db, allowed, account, ct);
+            if (!StaffPermissions.CanRead(role, endpoint) || await access.ClosedAsync(allowed.OwnerId, ct))
+                return AuthErrors.Fail("Tu puesto no permite consultar esta información.", 403);
+            if (endpoint == "/documents/{id:guid}" &&
+                (!Guid.TryParse(http.Request.RouteValues["id"]?.ToString(), out var id) ||
+                 !await db.Set<CommerceReceipt>().AnyAsync(x => x.BusinessId == business && x.AccountId == account && x.EntityId == id, ct)))
+                return Results.NotFound();
+            http.Items[typeof(StaffPermissions)] = true;
+        }
+        try
+        {
+            var result = await next(context);
+            return delegated ? HideCosts(result) : result;
+        }
         catch (CommerceFailure error) { return AuthErrors.Fail(error.Message, error.Status); }
     }
+
+    // Las fichas compartidas conservan sus precios de venta. Los costos registrados se quedan en el espacio del dueño.
+    private static object? HideCosts(object? result)
+    {
+        var payload = result as IValueHttpResult;
+        object? safe = (payload?.Value ?? result) switch
+        {
+            ProductInfo product => PublicProduct(product),
+            ProductInfo[] products => products.Select(PublicProduct).ToArray(),
+            CommercePage<ProductInfo> page => page with { Items = page.Items.Select(PublicProduct).ToArray() },
+            CommercePage<WarehouseItem> page => page with { Items = page.Items.Select(x => x with { Product = PublicProduct(x.Product) }).ToArray() },
+            CommercePage<TimberStockInfo> page => page with { Items = page.Items.Select(x => x with { ValueMinor = 0 }).ToArray() },
+            CommercePage<LotInfo> page => page with { Items = page.Items.Select(x => x with { ValueMinor = 0 }).ToArray() },
+            EntryDocument document => document with { Lines = document.Lines.Select(x => x with { CostMinor = 0 }).ToArray() },
+            _ => null,
+        };
+        return safe is null ? result : payload is null ? safe : Results.Ok(safe);
+    }
+
+    private static ProductInfo PublicProduct(ProductInfo product) => product with { ValueMinor = 0, EstimatedSaleMinor = null };
 }

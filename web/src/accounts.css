@@ -1,4 +1,7 @@
+/* Define el contenedor general de la app y la composición de ingreso y cuenta. */
+
 .app-shell { max-width: 86rem; padding: 1rem clamp(.85rem, 3vw, 2.3rem) 2rem; margin: auto; }
+/* Al entrar a un negocio, el espacio de trabajo aprovecha un ancho mayor que la pantalla de ingreso. */
 .app-shell:has(.workspace) {
   max-width: none;
   padding-inline: clamp(.65rem, 1.35vw, 1.5rem);
@@ -22,8 +25,16 @@
 .intro p { color: #e1ece5; margin-top: 1rem; }
 .account-card { border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); padding: clamp(1rem, 4vw, 2rem); overflow-wrap: anywhere; }
 .account-card h2 { font-size: 1.4rem; }
+/* Los formularios de cuenta usan el mismo espacio entre controles para que ingreso, registro y recuperación se lean de forma consistente. */
 .account-form, .account-actions { display: grid; gap: .85rem; margin-top: 1rem; }
 .account-form .ui-alert { margin: 0; }
+.account-deletion-notice:not([hidden]) {
+  display: grid; gap: .65rem; margin-block-start: .9rem; padding: .9rem;
+  border: 1px solid #e1b6ae; border-radius: .7rem; background: #f8ece8;
+}
+.account-deletion-notice :is(h3, ul) { margin: 0; }
+.account-deletion-notice ul { padding-inline-start: 1.25rem; }
+.account-deletion-notice li + li, .install-instructions li + li { margin-block-start: .35rem; }
 .password-toggle { justify-self: end; }
 :is(input, select, summary, a, h1):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .app-shell :disabled { opacity: .65; cursor: wait; }
@@ -35,6 +46,7 @@
 .wizard-steps li[aria-current="step"] { color: var(--accent); font-weight: var(--weight-emphasis); }
 .business-summary { display: grid; margin: 0; grid-template-columns: max-content minmax(0, 1fr); gap: .6rem; }
 .business-summary dd { margin: 0; }
+/* Adapta el encabezado y las acciones a pantallas más estrechas. */
 @media (max-width: 43rem) {
   .auth-layout { grid-template-columns: 1fr; }
   .intro img { max-height: 13rem; }

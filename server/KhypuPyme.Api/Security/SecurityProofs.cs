@@ -10,6 +10,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using static KhypuPyme.Api.Commerce.CommerceRules;
 
+// Una prueba de identidad autoriza una acción concreta durante un tiempo limitado.
+// El servicio liga la autorización a su cuenta, negocio y solicitud, de modo que una aprobación no sirva para otra acción.
 namespace KhypuPyme.Api.Security;
 
 internal sealed class SecurityProofs(KhypuPymeDbContext db, BusinessAccess access, LocalMailbox mailbox,
@@ -23,6 +25,7 @@ internal sealed class SecurityProofs(KhypuPymeDbContext db, BusinessAccess acces
         return new(user.PasswordHash is not null, user is { EmailConfirmed: true, Email: not null } && mailbox.IsEnabled);
     }
 
+    // Comprueba la identidad y conserva la acción autorizada. En ciertas operaciones se emite un código adicional al correo.
     public async Task<ProofResult> ApproveAsync(Guid owner, ProofInput input, CancellationToken ct)
     {
         if (input.Id == Guid.Empty || input.Purpose is not ("correction" or "delete-business" or "delete-account" or "revoke-sessions"))
@@ -46,7 +49,19 @@ internal sealed class SecurityProofs(KhypuPymeDbContext db, BusinessAccess acces
                 Purpose = input.Purpose, Binding = binding, Reason = reason };
             db.Add(proof);
         }
-        if (user.PasswordHash is not null)
+        if (input.SendCode || input.Code is not null)
+        {
+            if (input.Password is not null || input.SendCode && input.Code is not null)
+                throw new CommerceFailure("Completa la confirmación con un solo método.");
+            if (input.SendCode)
+            {
+                var message = await IssueAsync(proof, user, "identity-mail", ct);
+                await CommitAndDeliverAsync(tx, message, ct);
+                return new(proof.Stage, proof.ExpiresAt);
+            }
+            await VerifyCodeAsync(tx, proof, "identity-mail", input.Code, ct);
+        }
+        else if (user.PasswordHash is not null)
         {
             if (input.Password is not { Length: > 0 and <= 128 } || input.SendCode || input.Code is not null)
                 throw new CommerceFailure("Confirma tu identidad con la contraseña de la cuenta.");
@@ -58,16 +73,7 @@ internal sealed class SecurityProofs(KhypuPymeDbContext db, BusinessAccess acces
                     result.IsLockedOut ? 429 : 400);
             }
         }
-        else
-        {
-            if (input.SendCode)
-            {
-                var message = await IssueAsync(proof, user, "identity-mail", ct);
-                await CommitAndDeliverAsync(tx, message, ct);
-                return new(proof.Stage, proof.ExpiresAt);
-            }
-            await VerifyCodeAsync(tx, proof, "identity-mail", input.Code, ct);
-        }
+        else throw new CommerceFailure("Confirma tu identidad con el código enviado al correo.");
         proof.Stage = "approved";
         proof.ProtectedCode = null;
         proof.ExpiresAt = clock.GetUtcNow().AddMinutes(2);
@@ -76,6 +82,7 @@ internal sealed class SecurityProofs(KhypuPymeDbContext db, BusinessAccess acces
         return new(proof.Stage, proof.ExpiresAt);
     }
 
+    // Prepara la huella y el motivo que se compararán al ejecutar el comando. Cambiar su contenido exige volver a confirmar.
     private async Task<(string Binding, string Reason)> BindingAsync(ProofInput input, CancellationToken ct)
     {
         if (input.Purpose == "correction")
@@ -103,6 +110,7 @@ internal sealed class SecurityProofs(KhypuPymeDbContext db, BusinessAccess acces
 
     public static string NameBinding(string name) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name)));
 
+    // Busca la aprobación del titular y comprueba que corresponda al propósito, al negocio y a la huella recibida.
     public async Task<SecurityProof> FindAsync(Guid owner, Guid id, string purpose, Guid? business, string binding, CancellationToken ct)
     {
         await LockAsync(owner, id, ct);
@@ -112,6 +120,7 @@ internal sealed class SecurityProofs(KhypuPymeDbContext db, BusinessAccess acces
         return proof;
     }
 
+    // Valida y marca el permiso como usado. El segundo envío no puede reutilizar la misma confirmación.
     public void Consume(SecurityProof proof)
     {
         RequireApproved(proof);
@@ -137,6 +146,7 @@ internal sealed class SecurityProofs(KhypuPymeDbContext db, BusinessAccess acces
         await CommitAndDeliverAsync(tx, message, ct);
     }
 
+    // Comprueba el código de una etapa y actualiza su estado de uso o de intentos dentro de la transacción.
     public async Task VerifyCodeAsync(IDbContextTransaction tx, SecurityProof proof, string stage, string? raw, CancellationToken ct)
     {
         if (proof.Stage != stage || proof.ExpiresAt <= clock.GetUtcNow() || proof.ProtectedCode is null)
@@ -154,6 +164,7 @@ internal sealed class SecurityProofs(KhypuPymeDbContext db, BusinessAccess acces
             proof.Attempts >= 5 ? 429 : 400);
     }
 
+    // Genera un código temporal y aplica límites de envío a la cuenta. Así se acotan reenvíos y pruebas de códigos.
     private async Task<Mail> IssueAsync(SecurityProof proof, IdentityUser<Guid> user, string stage, CancellationToken ct)
     {
         if (user is not { EmailConfirmed: true, Email: not null } || !mailbox.IsEnabled)
@@ -164,8 +175,10 @@ internal sealed class SecurityProofs(KhypuPymeDbContext db, BusinessAccess acces
         if (limit is null) limit = db.Add(new SecurityMailLimit { OwnerId = proof.OwnerId }).Entity;
         var now = clock.GetUtcNow();
         var recent = limit.SentAt.Where(x => x > now.AddHours(-1)).ToArray();
-        if (recent.Length >= 3 || recent.Any(x => x > now.AddMinutes(-1)))
-            throw new CommerceFailure("Espera antes de solicitar otro código. Se admite un envío por minuto y tres por hora.", 429);
+        if (recent.Length >= 12)
+            throw new CommerceFailure("Se alcanzó el límite de doce códigos de seguridad por hora.", 429);
+        if (proof.Stage == stage && proof.ExpiresAt > now.AddMinutes(9))
+            throw new CommerceFailure("Espera un minuto antes de reenviar el código de esta acción.", 429);
         var code = RandomNumberGenerator.GetInt32(100_000).ToString("D5");
         if (stage == "delete-mail")
             await db.Set<SecurityProof>().Where(x => x.OwnerId == proof.OwnerId && x.BusinessId == proof.BusinessId &&
@@ -179,6 +192,7 @@ internal sealed class SecurityProofs(KhypuPymeDbContext db, BusinessAccess acces
         return new(user.Email, stage == "delete-mail" ? "delete-business" : "security-identity", code);
     }
 
+    // Guarda primero el reto y después entrega el mensaje. Cuando llega el código, ya existe un registro con el que compararlo.
     private async Task CommitAndDeliverAsync(IDbContextTransaction tx, Mail mail, CancellationToken ct)
     {
         await db.SaveChangesAsync(ct);
