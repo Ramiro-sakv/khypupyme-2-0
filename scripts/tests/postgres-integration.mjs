@@ -91,7 +91,7 @@ try {
   run("dotnet", [apiAssembly, "--register-native-clients"], { cwd: apiRoot, env });
 
   // Cada grupo inicia una sesión de servidor propia, con sus límites de intentos por separado.
-  for (const block of ["2", "4", "5", "team"]) await testBlock(block);
+  for (const block of ["2", "4", "5", "6", "7a", "team"]) await testBlock(block);
 } finally {
   const mailboxPath = relative(tmpdir(), mailbox);
   if (mailboxPath.startsWith("khypupyme-integration-") && !isAbsolute(mailboxPath)) {

@@ -119,6 +119,22 @@ try {
   assert.equal((await product(store, soda)).sellableStock, 43);
   console.log("Tienda: 2 cajas de 24 − 5 = 43 vendibles; lote más próximo primero; vencidos excluidos y visibles para pérdida.");
 
+  const perecedero = (await save(store, "Yogur", "YOG-01", 400, {
+    retailProduct: { unit: "piece", boxSize: 1, reorder: 0, trackLots: true },
+  })).entityId;
+  await buy(store, [
+    measured(perecedero, "3", "piece", 200, "HOY", date(0)),
+    measured(perecedero, "8", "piece", 200, "DESPUES", date(2)),
+    measured(perecedero, "1", "piece", 200, "AYER", date(-1)),
+    measured(perecedero, "1", "piece", 200, "APARTADO", date(0)),
+  ]);
+  await post(store, { kind: "hold-lot", entityId: perecedero, code: "APARTADO", note: "Envase dañado" });
+  const salidaCombinada = await document(store, await sell(store, [measured(perecedero, "5", "piece", 400)]));
+  assert.deepEqual(salidaCombinada.lines[0].details.lots.map(({ lot, quantity }) => [lot, quantity]), [
+    ["HOY", 3], ["DESPUES", 2],
+  ]);
+  assert.equal((await product(store, perecedero)).sellableStock, 6);
+
   const rice = (await save(store, "Arroz suelto", "AR", 22_000, {
     retailProduct: { unit: "kg", boxSize: 1, reorder: 0.5, trackLots: false },
   })).entityId;
@@ -224,6 +240,6 @@ try {
   const sql = 'DELETE FROM khypupyme."AspNetUsers" WHERE "NormalizedEmail"=upper(\'' + email + '\'); ' +
     'DELETE FROM khypupyme.email_challenges WHERE "Email"=upper(\'' + email + '\');';
   execFileSync(process.env.KHYPU_TEST_PSQL,
-    ["-X", "-w", "-h", "127.0.0.1", "-p", "5432", "-U", "khypupyme2_test_owner", "-d", "khypupyme2_test", "-v", "ON_ERROR_STOP=1", "-c", sql],
+    ["-X", "-w", "-h", "127.0.0.1", "-p", process.env.KHYPU_TEST_PG_PORT ?? "5432", "-U", "khypupyme2_test_owner", "-d", "khypupyme2_test", "-v", "ON_ERROR_STOP=1", "-c", sql],
     { env: { ...process.env, PGPASSWORD: owner }, stdio: ["ignore", "ignore", "pipe"] });
 }
