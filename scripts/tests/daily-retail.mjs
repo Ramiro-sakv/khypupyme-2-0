@@ -179,6 +179,13 @@ try {
   assert.deepEqual([petCheck.lot, petCheck.requested, petCheck.available], ["BOLSA-B", 600, 500]);
   await sell(pets, [measured(food, "0.6", "kg", 2000, "BOLSA-B")], 409);
   assert.equal((await product(pets, food)).sellableStock, 2500);
+  const saco = (await save(pets, "Alimento por saco", "AL-20", 2000,
+    { retailProduct: { unit: "kg", boxSize: 1, reorder: 0, trackLots: true } })).entityId;
+  await buy(pets, [measured(saco, "20", "kg", 900, "SACO-20", date(30))]);
+  const salidaSaco = await document(pets, await sell(pets, [measured(saco, "2.75", "kg", 2000, "SACO-20")]));
+  assert.equal(salidaSaco.totalMinor, 5500);
+  const [loteSaco] = (await request(pets + "/lots/" + saco + "?lot=SACO-20", 200)).items;
+  assert.equal(loteSaco.quantity, 17250);
   console.log("Mascotas: fraccionamiento con lote elegido, vencimiento y costo de la bolsa de origen, rechazo del faltante de ese lote.");
   if (process.env.KHYPU_TEST_PLAYWRIGHT) await (await import("./browser/daily-retail.mjs")).checkBrowser(cookies,
     { grocery: grocery.split("/").at(-2), beverages: beverages.split("/").at(-2),
@@ -187,6 +194,6 @@ try {
   const sql = 'DELETE FROM khypupyme."AspNetUsers" WHERE "NormalizedEmail"=upper(\'' + email + '\'); ' +
     'DELETE FROM khypupyme.email_challenges WHERE "Email"=upper(\'' + email + '\');';
   execFileSync(process.env.KHYPU_TEST_PSQL,
-    ["-X", "-w", "-h", "127.0.0.1", "-p", "5432", "-U", "khypupyme2_test_owner", "-d", "khypupyme2_test", "-v", "ON_ERROR_STOP=1", "-c", sql],
+    ["-X", "-w", "-h", "127.0.0.1", "-p", process.env.KHYPU_TEST_PG_PORT ?? "5432", "-U", "khypupyme2_test_owner", "-d", "khypupyme2_test", "-v", "ON_ERROR_STOP=1", "-c", sql],
     { env: { ...process.env, PGPASSWORD: owner }, stdio: ["ignore", "ignore", "pipe"] });
 }
