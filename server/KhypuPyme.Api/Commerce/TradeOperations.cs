@@ -11,7 +11,7 @@ namespace KhypuPyme.Api.Commerce;
 internal sealed class TradeOperations(CommerceTransaction work)
 {
     private readonly TimberInventory inventory = new(work);
-    private readonly RetailInventory retail = new(work);
+    private readonly InventarioMinorista retail = new(work);
     private readonly EquipmentInventory equipment = new(work);
     public Task<Guid> PurchaseAsync() => ReceiveAsync(stockAdjustment: false);
     public Task<Guid> StockInAsync() => ReceiveAsync(stockAdjustment: true);
@@ -244,11 +244,11 @@ internal sealed class TradeOperations(CommerceTransaction work)
             if ((details?.Measure is not null || measure is not null) && !measured ||
                 input.Serials is not null || input.Timber is not null || input.Printing is not null || input.Tile is not null)
                 throw new CommerceFailure("Usa la unidad y la identificación de la línea original.");
-            var count = measured ? RetailMeasures.Convert(measure!, StoreProfiles.Retail(product)!, false).Base : input.Quantity;
+            var count = measured ? MedidasMinoristas.Convert(measure!, StoreProfiles.Retail(product)!, false).Base : input.Quantity;
             var whole = original.BaseQuantity ?? original.Quantity;
             if (before + count > whole)
                 throw new CommerceFailure($"La cantidad de {original.Name} supera lo pendiente de la venta original.", 409);
-            var refund = RetailMeasures.Proportion(original.SubtotalMinor, before, before + count, whole);
+            var refund = MedidasMinoristas.Proportion(original.SubtotalMinor, before, before + count, whole);
             var restock = input.Restock ?? true;
             if (details?.Printing is not null && restock)
                 throw new CommerceFailure("La impresión se devuelve por caras cobradas. Elige devolución sin reintegro.");
@@ -265,7 +265,7 @@ internal sealed class TradeOperations(CommerceTransaction work)
             }
             else
             {
-                cost = RetailMeasures.Proportion(original.CostMinor, before, before + count, whole);
+                cost = MedidasMinoristas.Proportion(original.CostMinor, before, before + count, whole);
                 if (details?.Serial is { } serial) await equipment.RefundAsync(product, serial, sale, entry, restock);
                 else if (restock) await inventory.AddAsync(product, original.Timber, input.Quantity, cost);
             }
@@ -328,7 +328,7 @@ internal sealed class TradeOperations(CommerceTransaction work)
             if (StoreProfiles.Retail(product) is { } profile)
             {
                 var measure = line.Measure ?? throw new CommerceFailure("Indica la cantidad y la unidad de la salida.");
-                var amount = RetailMeasures.Convert(measure, profile, false).Base;
+                var amount = MedidasMinoristas.Convert(measure, profile, false).Base;
                 var loss = await retail.RemoveAsync(product, measure, amount, loss: true);
                 entry.LossesMinor += loss.Cost;
                 entry.Lines.Add(Snapshot(entry, new TradeRow(product, 1, 0, 0, null, measure, amount), loss.Cost, loss.Cost,

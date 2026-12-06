@@ -7,7 +7,7 @@ using static KhypuPyme.Api.Commerce.CommerceRules;
 // Convierte las cantidades que escribe el usuario a la unidad en que se guarda el saldo. Así una compra por caja y una venta por unidades modifican la misma existencia.
 namespace KhypuPyme.Api.Retail;
 
-internal static partial class RetailMeasures
+internal static partial class MedidasMinoristas
 {
     public const decimal MaxBase = 1_000_000_000m;
     [GeneratedRegex(@"^\d{1,7}(?:[.,]\d{1,3})?$", RegexOptions.CultureInvariant)]

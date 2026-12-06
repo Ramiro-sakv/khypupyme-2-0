@@ -10,7 +10,7 @@ using static KhypuPyme.Api.Commerce.CommerceRules;
 // Estas consultas llevan al catálogo y al almacén los datos específicos de los rubros, como variantes, lotes y equipos.
 namespace KhypuPyme.Api.Retail;
 
-internal sealed class StoreReads(KhypuPymeDbContext db, TimeProvider clock)
+internal sealed class ConsultasTienda(KhypuPymeDbContext db, TimeProvider clock)
 {
     private DateOnly Today => LocalDate(clock.GetUtcNow());
 
@@ -18,7 +18,7 @@ internal sealed class StoreReads(KhypuPymeDbContext db, TimeProvider clock)
     public IQueryable<ProductInfo> Describe(IQueryable<Product> products)
     {
         var today = Today;
-        var lots = RetailInventory.SellableLots(db.Set<RetailLot>().AsNoTracking(), today);
+        var lots = InventarioMinorista.SellableLots(db.Set<RetailLot>().AsNoTracking(), today);
         return products.Select(x => new ProductInfo(x.Id, x.Name, x.Code, x.PriceMinor, x.Stock, x.ValueMinor, x.Active,
             x.Species == null ? null : new TimberPrices(x.Species, x.SuperShortMinor!.Value, x.ShortMinor!.Value, x.LongMinor!.Value),
             x.RetailUnit == null ? null : new RetailProfile(x.RetailUnit, x.BoxSize, x.TrackLots,
@@ -52,7 +52,7 @@ internal sealed class StoreReads(KhypuPymeDbContext db, TimeProvider clock)
                     sum + BigInteger.Parse(row.Volume, CultureInfo.InvariantCulture) *
                     TimberMeasures.Rate(row.LengthMicros, rates.SuperShortMinor, rates.ShortMinor, rates.LongMinor)))
                 : p.Retail is { } profile
-                    ? RetailMeasures.Value(p.PriceMinor, p.SellableStock ?? 0m, RetailMeasures.Factor(profile.Unit, profile, buying: false))
+                    ? MedidasMinoristas.Value(p.PriceMinor, p.SellableStock ?? 0m, MedidasMinoristas.Factor(profile.Unit, profile, buying: false))
                     : (BigInteger)p.PriceMinor * p.Stock;
             return p with { EstimatedSaleMinor = estimate.ToString(CultureInfo.InvariantCulture) };
         }).ToArray();
@@ -118,7 +118,7 @@ internal sealed class StoreReads(KhypuPymeDbContext db, TimeProvider clock)
             var key = Text(lot, 60, "el lote", true).ToUpperInvariant();
             query = query.Where(x => x.Lot == key);
         }
-        if (sellable == true) query = RetailInventory.SellableLots(query, today);
+        if (sellable == true) query = InventarioMinorista.SellableLots(query, today);
         return CommerceReads.PageAsync(query
             .OrderBy(x => x.ExpiresOn == null).ThenBy(x => x.ExpiresOn).ThenBy(x => x.Lot)
             .Select(x => new LotInfo(x.Lot, x.ExpiresOn, x.Quantity, !x.Held && (x.ExpiresOn == null || x.ExpiresOn >= today), x.Held, x.ValueMinor)), page, ct);
@@ -142,7 +142,7 @@ internal sealed class StoreReads(KhypuPymeDbContext db, TimeProvider clock)
     // Recupera una unidad por su serie y sus movimientos para revisar en qué operación entró, salió o fue inspeccionada.
     public async Task<UnitHistory?> SerialAsync(string? serial, CancellationToken ct)
     {
-        var key = RetailMeasures.SeriesKey(serial);
+        var key = MedidasMinoristas.SeriesKey(serial);
         var unit = await DescribeUnits(db.Set<EquipmentUnit>().AsNoTracking().Where(x => x.Key == key)).SingleOrDefaultAsync(ct);
         if (unit is null) return null;
         var history = await (from movement in db.Set<EquipmentMovement>().AsNoTracking()

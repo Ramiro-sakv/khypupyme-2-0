@@ -21,7 +21,7 @@ internal sealed class EquipmentInventory(CommerceTransaction work)
         if (!required && line.Serials is null) return [];
         if (line.Serials is not { Length: >= 1 and <= 100 } || line.Serials.Length != line.Quantity)
             throw new CommerceFailure("Indica una serie distinta para cada equipo.");
-        var keys = line.Serials.Select(RetailMeasures.SeriesKey).ToArray();
+        var keys = line.Serials.Select(MedidasMinoristas.SeriesKey).ToArray();
         if (keys.Any(key => !touched.Add(key)))
             throw new CommerceFailure("Una serie aparece repetida en la operación.", 409);
         if (touched.Count > 100) throw new CommerceFailure("Divide la operación en hasta 100 series.");
@@ -31,7 +31,7 @@ internal sealed class EquipmentInventory(CommerceTransaction work)
     // Da de alta una unidad disponible y vincula su costo al comprobante de compra.
     public async Task BuyAsync(Product product, string serial, long cost, Entry entry)
     {
-        var key = RetailMeasures.SeriesKey(serial);
+        var key = MedidasMinoristas.SeriesKey(serial);
         if (await Units.FindAsync([product.BusinessId, key], work.Ct) is not null)
             throw new CommerceFailure($"La serie {serial} ya está registrada en este negocio.", 409);
         var unit = new EquipmentUnit { BusinessId = product.BusinessId, ProductId = product.Id, Key = key,
@@ -124,7 +124,7 @@ internal sealed class EquipmentInventory(CommerceTransaction work)
     }
 
     private async Task<EquipmentUnit> FindAsync(string? serial) =>
-        await Units.FindAsync([work.Business.Id, RetailMeasures.SeriesKey(serial)], work.Ct)
+        await Units.FindAsync([work.Business.Id, MedidasMinoristas.SeriesKey(serial)], work.Ct)
         ?? throw new CommerceFailure("La serie no está registrada en este negocio.", 404);
 
     private void Log(EquipmentUnit unit, Entry entry, string kind) =>

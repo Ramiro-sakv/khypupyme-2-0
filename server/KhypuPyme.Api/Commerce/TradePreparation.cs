@@ -41,10 +41,10 @@ internal static class TradePreparation
             else if (StoreProfiles.Retail(product) is { } profile)
             {
                 var measure = line.Measure ?? throw new CommerceFailure("Indica la cantidad y la unidad del producto.");
-                var (stored, coverage) = RetailMeasures.ForTrade(product, profile, measure, work.Business.Industry,
+                var (stored, coverage) = MedidasMinoristas.ForTrade(product, profile, measure, work.Business.Industry,
                     buying: !useCatalogPrice, quote: work.Command.Kind == "quote", line.Tile);
-                var factor = RetailMeasures.Factor(useCatalogPrice ? profile.Unit : measure.Unit, profile, !useCatalogPrice || measure.Unit == "box");
-                var subtotal = RetailMeasures.Subtotal(unit, stored, factor);
+                var factor = MedidasMinoristas.Factor(useCatalogPrice ? profile.Unit : measure.Unit, profile, !useCatalogPrice || measure.Unit == "box");
+                var subtotal = MedidasMinoristas.Subtotal(unit, stored, factor);
                 rows.Add(new TradeRow(product, profile.Unit == "piece" ? (int)stored : 1, unit, subtotal, null, measure, stored, Tile: coverage));
             }
             else

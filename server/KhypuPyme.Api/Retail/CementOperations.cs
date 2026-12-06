@@ -19,9 +19,9 @@ internal sealed class CementOperations(CommerceTransaction work)
         if (!bulk.Active || bulk.CementSourceId != source.Id)
             throw new CommerceFailure("La ficha de granel no está disponible.", 409);
 
-        var lot = RetailInventory.LotCode(work.Command.Code);
+        var lot = InventarioMinorista.LotCode(work.Command.Code);
         var input = new RetailInput(bags.ToString(CultureInfo.InvariantCulture), "piece", lot);
-        var stock = new RetailInventory(work);
+        var stock = new InventarioMinorista(work);
         var removed = await stock.RemoveAsync(source, input, bags, preferredLot: true);
         if (work.Command.AmountMinor is long expected && expected != removed.Cost)
             throw new CommerceFailure("Cambió el valor del lote. Actualiza y revisa la apertura.", 409);

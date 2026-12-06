@@ -8,7 +8,7 @@ using static KhypuPyme.Api.Commerce.CommerceRules;
 // Prepara las lecturas que necesitan las pantallas. Cada método proyecta los datos al formato que devuelve la API.
 namespace KhypuPyme.Api.Commerce;
 
-internal sealed class CommerceReads(KhypuPymeDbContext db, TimeProvider clock, StoreReads store)
+internal sealed class CommerceReads(KhypuPymeDbContext db, TimeProvider clock, ConsultasTienda store)
 {
     private const int PageSize = 20;
     private IQueryable<Entry> Entries => db.Set<Entry>().AsNoTracking();
