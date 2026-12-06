@@ -4,7 +4,7 @@ La web y la API están previstas en un mismo servicio HTTPS de Render. Las cuent
 
 ## Preparar la base del piloto
 
-1. En pgAdmin, con el administrador del servidor, consulta `SHOW ssl;`, `SHOW config_file;` y `SHOW hba_file;`. Guarda una copia de la configuración antes de cambiarla. Configura TLS de PostgreSQL con un certificado de servidor cuyo SAN incluya la IP `127.0.0.1` y con una clave privada que solo pueda leer la cuenta del servicio y su administrador. Conserva el certificado de la CA que lo emitió. [Configuración TLS de PostgreSQL](https://www.postgresql.org/docs/18/ssl-tcp.html)
+1. En PowerShell 7, genera los archivos TLS con `./scripts/pilot/Nuevos-CertificadosPiloto.ps1 -ContrasenaPfx (Read-Host 'Contraseña para proteger el PFX' -AsSecureString)`. En pgAdmin, con el administrador del servidor, consulta `SHOW ssl;`, `SHOW data_directory;`, `SHOW config_file;` y `SHOW hba_file;`. Guarda una copia de la configuración antes de cambiarla. El certificado del servidor incluye la IP `127.0.0.1`. Copia solo `postgres-piloto.crt` y `postgres-piloto.key` a la ubicación elegida por el administrador de PostgreSQL. Limita la lectura de la clave privada al administrador y la cuenta del servicio. En la configuración del servidor establece `ssl = on` y asigna las rutas del certificado y de la clave a `ssl_cert_file` y `ssl_key_file`. Conserva `postgres-ca.pem` como certificado público de confianza. [Configuración TLS de PostgreSQL](https://www.postgresql.org/docs/18/ssl-tcp.html)
 2. Verifica que Windows y el router no publiquen PostgreSQL en internet. Para el piloto, el reenviador de la PC conecta a `127.0.0.1:5432`. En `pg_hba.conf`, antes de reglas generales, limita los dos roles del piloto a loopback con TLS y autenticación SCRAM. Ajusta el control de acceso a tu instalación y valida el resto de las conexiones antes de recargar. [Reglas de PostgreSQL](https://www.postgresql.org/docs/18/auth-pg-hba-conf.html)
 
    ```text
@@ -12,7 +12,7 @@ La web y la API están previstas en un mismo servicio HTTPS de Render. Las cuent
    host all khypupyme2_pilot_owner,khypupyme2_pilot_app all reject
    ```
 
-3. Abre PowerShell en el repositorio. El primer comando usa la contraseña de administración de PostgreSQL y guarda las credenciales del piloto cifradas para tu usuario de Windows. El segundo migra con el rol propietario y concede al rol de aplicación sus permisos. La CA se indica por la ruta de su archivo público.
+3. Recarga la configuración desde pgAdmin con `SELECT pg_reload_conf();`. Abre otra conexión y revisa `SHOW ssl;` y `SELECT * FROM pg_hba_file_rules WHERE error IS NOT NULL;`. Luego abre PowerShell en el repositorio. El primer comando usa la contraseña de administración de PostgreSQL y guarda las credenciales del piloto cifradas para tu usuario de Windows. El segundo migra con el rol propietario y concede al rol de aplicación sus permisos. La CA se indica por la ruta de su archivo público.
 
    ```powershell
    .\scripts\Initialize-Postgres.ps1 -Piloto
@@ -58,7 +58,7 @@ $script:CredentialsPath = Join-Path $env:LOCALAPPDATA 'KhypuPyme2.0\postgres-pil
 Get-DatabasePassword (Read-DatabaseCredentials) 'khypupyme2_pilot_app' | Set-Clipboard
 ```
 
-Para el PFX de la API, puedes generar un certificado RSA con `New-SelfSignedCertificate` y exportarlo con `Export-PfxCertificate`. Mantén la copia privada y la contraseña fuera de Git. El correo de prueba, el PFX y el archivo de CA se configuran antes del primer despliegue. [Límite de Resend](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain)
+Usa el PFX `piloto-api.pfx` generado en la PC y conserva la copia y la contraseña fuera de Git. Para copiar su base64 al portapapeles, usa `[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\ruta\piloto-api.pfx')) | Set-Clipboard`. Pega el valor en Render y limpia el portapapeles. El correo de prueba, el PFX y el archivo de CA se configuran antes del primer despliegue. [Límite de Resend](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain)
 
 ## Ensayar de extremo a extremo
 
