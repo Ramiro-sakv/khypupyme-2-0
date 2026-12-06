@@ -6,7 +6,7 @@ using static KhypuPyme.Api.Commerce.CommerceRules;
 // Este inventario trabaja con cantidades convertidas a una unidad base y puede controlarlas por lote. El lote de origen se conserva en las líneas de venta y devolución.
 namespace KhypuPyme.Api.Retail;
 
-internal sealed class RetailInventory(CommerceTransaction work)
+internal sealed class InventarioMinorista(CommerceTransaction work)
 {
     private readonly HashSet<(Guid, string)> touched = [];
     private DbSet<RetailLot> Lots => work.Db.Set<RetailLot>();
@@ -41,7 +41,7 @@ internal sealed class RetailInventory(CommerceTransaction work)
         if (!product.TrackLots)
         {
             if (quantity > product.MeasureStock) throw Shortage(product, quantity, product.MeasureStock);
-            var cost = RetailMeasures.Proportion(product.ValueMinor, 0, quantity, product.MeasureStock);
+            var cost = MedidasMinoristas.Proportion(product.ValueMinor, 0, quantity, product.MeasureStock);
             Subtract(product, quantity, cost);
             return (cost, []);
         }
@@ -63,7 +63,7 @@ internal sealed class RetailInventory(CommerceTransaction work)
             if (remaining == 0) break;
             Touch(product.Id, lot.Lot);
             var consumed = Math.Min(remaining, lot.Quantity);
-            var cost = RetailMeasures.Proportion(lot.ValueMinor, 0, consumed, lot.Quantity);
+            var cost = MedidasMinoristas.Proportion(lot.ValueMinor, 0, consumed, lot.Quantity);
             lot.Quantity -= consumed;
             lot.ValueMinor -= cost;
             remaining -= consumed;
@@ -119,7 +119,7 @@ internal sealed class RetailInventory(CommerceTransaction work)
     {
         if (detail.Lots is not { Length: > 0 })
         {
-            var cost = RetailMeasures.Proportion(originalCost, before, before + count, detail.BaseQuantity!.Value);
+            var cost = MedidasMinoristas.Proportion(originalCost, before, before + count, detail.BaseQuantity!.Value);
             if (restock) Add(product, count, cost);
             return (cost, []);
         }
@@ -131,7 +131,7 @@ internal sealed class RetailInventory(CommerceTransaction work)
             var to = Math.Min(before + count, position + allocation.Quantity);
             if (from < to)
             {
-                var cost = RetailMeasures.Proportion(allocation.CostMinor, from - position, to - position, allocation.Quantity);
+                var cost = MedidasMinoristas.Proportion(allocation.CostMinor, from - position, to - position, allocation.Quantity);
                 var returned = allocation with { Quantity = to - from, CostMinor = cost };
                 selected.Add(returned);
                 if (restock) await AddLotAsync(product, returned);
@@ -157,7 +157,7 @@ internal sealed class RetailInventory(CommerceTransaction work)
 
     private static void Add(Product product, decimal quantity, long cost)
     {
-        var maximum = product.RetailUnit == "piece" ? QuantityLimit : RetailMeasures.MaxBase;
+        var maximum = product.RetailUnit == "piece" ? QuantityLimit : MedidasMinoristas.MaxBase;
         if (product.MeasureStock + quantity > maximum)
             throw new CommerceFailure("La entrada supera el límite de existencias del producto.");
         product.MeasureStock += quantity;
@@ -183,7 +183,7 @@ internal sealed class RetailInventory(CommerceTransaction work)
     private static CommerceFailure Shortage(Product product, decimal requested, decimal available)
     {
         var profile = StoreProfiles.Retail(product)!;
-        var factor = RetailMeasures.Factor(profile.Unit, profile, false);
+        var factor = MedidasMinoristas.Factor(profile.Unit, profile, false);
         var unit = profile.Unit switch { "piece" => "unidades", "ml" => "mL", "l" => "L", _ => profile.Unit };
         return new CommerceFailure($"{product.Name}: pedido {requested / factor:0.########}, disponible {available / factor:0.########}, faltan {(requested - available) / factor:0.########} {unit}. Revisa las existencias vendibles.", 409);
     }

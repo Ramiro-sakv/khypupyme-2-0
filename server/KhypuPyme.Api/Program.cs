@@ -53,7 +53,7 @@ builder.Services.AddScoped<LicenseAccess>();
 builder.Services.AddScoped<BillingService>();
 builder.Services.AddScoped<CommerceService>();
 builder.Services.AddScoped<CommerceReads>();
-builder.Services.AddScoped<StoreReads>();
+builder.Services.AddScoped<ConsultasTienda>();
 builder.Services.AddScoped<StockReads>();
 builder.Services.AddScoped<TimberPracticeService>();
 builder.Services.AddScoped<SecurityProofs>();

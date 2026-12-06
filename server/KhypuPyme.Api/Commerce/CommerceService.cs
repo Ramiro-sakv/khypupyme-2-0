@@ -127,7 +127,7 @@ internal sealed class CommerceService(KhypuPymeDbContext db, BusinessAccess acce
             "advance-work" => await new WorkOperations(work).TransitionAsync(),
             "repair-receipt" => await new WorkOperations(work).ReceiveAsync(),
             "work-receipt" => await new WorkOperations(work).IssueReceiptAsync(),
-            "hold-lot" or "release-lot" or "discard-lot" => await new RetailInventory(work).CorrectLotAsync(),
+            "hold-lot" or "release-lot" or "discard-lot" => await new InventarioMinorista(work).CorrectLotAsync(),
             "stock-loss" => await new TradeOperations(work).LossAsync(),
             "open-cash" or "close-cash" or "cash-adjust" or "expense" or "void-expense" or "collect" or "manual-debt" or "void-debt"
                 => await new CashOperations(work).ExecuteAsync(),

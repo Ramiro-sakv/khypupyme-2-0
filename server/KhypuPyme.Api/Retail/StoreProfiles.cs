@@ -18,7 +18,7 @@ internal static class StoreProfiles
         var command = work.Command;
         if (command.RetailProduct is { } retail && IsRetail(work.Business.Industry))
         {
-            var factor = RetailMeasures.Factor(retail.Unit, retail, false);
+            var factor = MedidasMinoristas.Factor(retail.Unit, retail, false);
             if ((work.Business.Industry is "ceramics" or "cement") && retail.Unit != "piece")
                 throw new CommerceFailure("Configura el inventario por piezas o bolsas en este rubro.");
             if (retail.Unit == "m" && (work.Business.Industry != "hardware" || retail.RollLength is not > 0 or > 100_000 ||
@@ -30,7 +30,7 @@ internal static class StoreProfiles
                 work.Business.Industry == "pets" && retail.Unit is "g" or "kg" or "lb"))
                 throw new CommerceFailure("Habilita lotes para conservar el origen de este producto.");
             if (retail.BoxSize is < 1 or > 100_000 || retail.Unit != "piece" && retail.BoxSize != 1 ||
-                retail.Reorder is < 0 or > RetailMeasures.MaxBase || retail.Reorder * factor > RetailMeasures.MaxBase ||
+                retail.Reorder is < 0 or > MedidasMinoristas.MaxBase || retail.Reorder * factor > MedidasMinoristas.MaxBase ||
                 decimal.Round(retail.Reorder, 3) != retail.Reorder ||
                 retail.Unit == "piece" && decimal.Truncate(retail.Reorder) != retail.Reorder)
                 throw new CommerceFailure("Revisa la presentación y el mínimo de reposición.");

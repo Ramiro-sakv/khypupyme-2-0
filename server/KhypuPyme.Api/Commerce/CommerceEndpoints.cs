@@ -41,17 +41,17 @@ internal static class CommerceEndpoints
             stock.WarehouseAsync(search, status, attention, vehicleBrand, vehicleModel, year, page, ct)).Produces<CommercePage<WarehouseItem>>();
         reads.MapGet("/warehouse/{id:guid}/movements", (Guid id, int? page, StockReads stock, CancellationToken ct) =>
             stock.MovementsAsync(id, page, ct)).Produces<CommercePage<StockMovement>>();
-        reads.MapGet("/products/code", async (string? code, StoreReads store, CancellationToken ct) =>
+        reads.MapGet("/products/code", async (string? code, ConsultasTienda store, CancellationToken ct) =>
             Found(await store.CodeAsync(code, ct))).Produces<ProductInfo>();
-        reads.MapGet("/variants", (string? model, StoreReads store, CancellationToken ct) =>
+        reads.MapGet("/variants", (string? model, ConsultasTienda store, CancellationToken ct) =>
             store.VariantsAsync(model, ct)).Produces<ProductInfo[]>();
-        reads.MapGet("/lots/{id:guid}", (Guid id, string? lot, bool? sellable, int? page, StoreReads store, CancellationToken ct) =>
+        reads.MapGet("/lots/{id:guid}", (Guid id, string? lot, bool? sellable, int? page, ConsultasTienda store, CancellationToken ct) =>
             store.LotsAsync(id, lot, sellable, page, ct)).Produces<CommercePage<LotInfo>>();
-        reads.MapGet("/serials", (Guid? product, string? search, string? state, int? page, StoreReads store, CancellationToken ct) =>
+        reads.MapGet("/serials", (Guid? product, string? search, string? state, int? page, ConsultasTienda store, CancellationToken ct) =>
             store.SerialsAsync(product, search, state, page, ct)).Produces<CommercePage<SerialInfo>>();
-        reads.MapGet("/serial", async (string? serial, StoreReads store, CancellationToken ct) =>
+        reads.MapGet("/serial", async (string? serial, ConsultasTienda store, CancellationToken ct) =>
             Found(await store.SerialAsync(serial, ct))).Produces<UnitHistory>();
-        reads.MapGet("/attention", (StoreReads store, CancellationToken ct) =>
+        reads.MapGet("/attention", (ConsultasTienda store, CancellationToken ct) =>
             store.AttentionAsync(ct)).Produces<StoreAttention>();
         reads.MapGet("/deliveries", (int? page, string? filter, string? mode, string? search, KhypuPymeDbContext db, TimeProvider clock, CancellationToken ct) =>
             FurnitureDeliveries.ListAsync(db, filter, mode, search, LocalDate(clock.GetUtcNow()), page, ct))

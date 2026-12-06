@@ -94,8 +94,8 @@ internal static class MaterialProfiles
         decimal? required = null;
         if (!string.IsNullOrWhiteSpace(selection.Area))
         {
-            var area = RetailMeasures.Quantity(selection.Area.Trim());
-            var waste = string.IsNullOrWhiteSpace(selection.Waste) ? 0 : RetailMeasures.Quantity(selection.Waste.Trim(), allowZero: true);
+            var area = MedidasMinoristas.Quantity(selection.Area.Trim());
+            var waste = string.IsNullOrWhiteSpace(selection.Waste) ? 0 : MedidasMinoristas.Quantity(selection.Waste.Trim(), allowZero: true);
             if (waste > 100) throw new CommerceFailure("La merma debe estar entre 0 y 100 %.");
             required = area * (100 + waste) / 100;
             var minimum = unit == "box"

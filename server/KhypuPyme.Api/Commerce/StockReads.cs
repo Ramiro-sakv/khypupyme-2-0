@@ -16,7 +16,7 @@ public sealed record WarehouseItem(ProductInfo Product, string Status);
 public sealed record StockMovement(Guid EntryId, string Number, DateOnly Date, string Kind, string Note, int Quantity,
     TimberDimensions? Timber, LineDetails? Details, bool? Restocked);
 
-internal sealed class StockReads(KhypuPymeDbContext db, StoreReads store, TimeProvider clock)
+internal sealed class StockReads(KhypuPymeDbContext db, ConsultasTienda store, TimeProvider clock)
 {
     private DateOnly Today => LocalDate(clock.GetUtcNow());
 
@@ -97,7 +97,7 @@ internal sealed class StockReads(KhypuPymeDbContext db, StoreReads store, TimePr
     private async Task<List<StockCheck>> CheckSerialsAsync(Guid businessId, bool receiving, Dictionary<Guid, Product> products,
         StockLine[] lines, CancellationToken ct)
     {
-        var series = lines.SelectMany(x => (x.Serials ?? []).Select(s => (x.ProductId, Key: RetailMeasures.SeriesKey(s))))
+        var series = lines.SelectMany(x => (x.Serials ?? []).Select(s => (x.ProductId, Key: MedidasMinoristas.SeriesKey(s))))
             .GroupBy(x => x.Key).ToArray();
         if (series.Length == 0) return [];
         var keys = series.Select(x => x.Key).ToArray();
@@ -127,8 +127,8 @@ internal sealed class StockReads(KhypuPymeDbContext db, StoreReads store, TimePr
         if (StoreProfiles.Retail(product) is { } profile)
         {
             var input = line.Measure ?? throw new CommerceFailure("Indica la unidad de " + product.Name + ".");
-            var (quantity, _) = RetailMeasures.ForTrade(product, profile, input, industry, buying: false, quote, line.Tile);
-            return new(product, null, quantity, input.Lot is null ? null : RetailInventory.LotCode(input.Lot));
+            var (quantity, _) = MedidasMinoristas.ForTrade(product, profile, input, industry, buying: false, quote, line.Tile);
+            return new(product, null, quantity, input.Lot is null ? null : InventarioMinorista.LotCode(input.Lot));
         }
         if (line.Quantity is < 1 or > QuantityLimit || line.Measure is not null || line.Tile is not null)
             throw new CommerceFailure("Indica cantidades enteras válidas para " + product.Name + ".");
@@ -141,7 +141,7 @@ internal sealed class StockReads(KhypuPymeDbContext db, StoreReads store, TimePr
         var ids = requested.Where(x => x.Product.TrackLots).Select(x => x.Product.Id).Distinct().ToArray();
         if (ids.Length == 0) return Array.Empty<LotBalance>().ToLookup(x => x.ProductId);
         var lotCodes = requested.Select(x => x.Lot).OfType<string>().Distinct().ToArray();
-        var lots = RetailInventory.SellableLots(db.Set<RetailLot>().AsNoTracking()
+        var lots = InventarioMinorista.SellableLots(db.Set<RetailLot>().AsNoTracking()
             .Where(x => x.BusinessId == businessId && ids.Contains(x.ProductId) && x.Quantity > 0), Today);
         var balances = await lots.GroupBy(x => new { x.ProductId, Lot = lotCodes.Contains(x.Lot) ? x.Lot : null })
             .Select(group => new LotBalance(group.Key.ProductId, group.Key.Lot, group.Sum(x => x.Quantity))).ToArrayAsync(ct);
@@ -182,7 +182,7 @@ internal sealed class StockReads(KhypuPymeDbContext db, StoreReads store, TimePr
         if (attention is not null) products = store.AttentionProducts(products.Where(x => x.Active), attention);
         products = store.SearchProducts(store.FilterCompatibility(products, vehicleBrand, vehicleModel, year), search);
 
-        var lots = RetailInventory.SellableLots(db.Set<RetailLot>().Where(x => x.Quantity > 0), Today);
+        var lots = InventarioMinorista.SellableLots(db.Set<RetailLot>().Where(x => x.Quantity > 0), Today);
         var inspections = db.Set<EquipmentUnit>().Where(x => x.State == "inspection");
         var availability = products.Select(p => new
         {
