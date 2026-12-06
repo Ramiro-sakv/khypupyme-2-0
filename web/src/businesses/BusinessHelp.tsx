@@ -7,6 +7,7 @@ import { faceUnit, lengthUnit, timberVolume, volumeUnit, dimension } from "../ti
 import type { TimberUnits } from "../timber/measures";
 import { tilePreview } from "../retail/MaterialFields";
 import { INDUSTRY_GUIDES } from "./industryGuides";
+import { AyudaRapida } from "./AyudaRapida";
 import type { IndustryId } from "./industryThemes";
 import type { BusinessView } from "./BusinessWorkspace";
 
@@ -37,6 +38,7 @@ export function BusinessHelp({ industry, units, navigate, readOnly }: {
       <span className="workspace-business-icon"><Icon name="help" /></span>
       <div><h1 tabIndex={-1}>Ayuda</h1><p>{guide.title}</p></div>
     </header>
+    <AyudaRapida navegar={navigate} />
     <Card className="help-guide">
       <h2>Cómo trabajar en este rubro</h2>
       <ol>
