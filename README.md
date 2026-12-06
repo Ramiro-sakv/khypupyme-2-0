@@ -22,7 +22,7 @@ Esta versión permite ejecutar una demostración local con datos ficticios. Usa 
 | [scripts](scripts) | Preparación de PostgreSQL, arranque local y verificaciones con cuentas ficticias. |
 
 La evolución funcional está en [PROGRESO.md](PROGRESO.md) y el estudio de los flujos en [Operación por rubro](docs/OPERACION-POR-RUBRO.md). El contexto de la primera versión se conserva en el [repositorio anterior](https://github.com/Ramiro-sakv/khypupyme-app/tree/5147dfd).
-Para los instaladores privados y la configuración de Render y Neon, consulta [PILOTO.md](PILOTO.md).
+Para los instaladores privados y la conexión de Render con PostgreSQL en la PC, consulta [PILOTO.md](PILOTO.md).
 
 
 Consulta [Arquitectura y mantenimiento](docs/ARQUITECTURA.md) para comparar la
