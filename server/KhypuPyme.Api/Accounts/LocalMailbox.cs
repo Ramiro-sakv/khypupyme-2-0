@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using System.Text.Json;
 using System.Net.Http.Headers;
 using KhypuPyme.Api.Hosting;
@@ -17,14 +18,20 @@ internal sealed class LocalMailbox(IWebHostEnvironment environment, IConfigurati
         if (!IsEnabled) throw new InvalidOperationException("El correo no está configurado.");
         if (pilot.Enabled)
         {
+            var from = configuration["Mail:From"];
+            if (MailAddress.TryCreate(from, out var address) && address.DisplayName.Length == 0)
+                from = $"KhypuPyme <{address.Address}>";
+
+            var message = VerificationEmail.Create(purpose, code);
             using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.resend.com/emails")
             {
                 Content = JsonContent.Create(new
                 {
-                    from = configuration["Mail:From"],
+                    from,
                     to = new[] { email },
-                    subject = "Tu código de KhypuPyme",
-                    text = "Tu código es " + code + "."
+                    subject = message.Subject,
+                    text = message.Text,
+                    html = message.Html
                 })
             };
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", configuration["Mail:Token"]);
