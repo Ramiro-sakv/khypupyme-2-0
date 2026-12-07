@@ -32,8 +32,7 @@ internal sealed class BusinessAccess(KhypuPymeDbContext db)
         try
         {
             // Se establece la identidad antes de leer o escribir registros del negocio.
-            await SetAsync(account, business, ct);
-            if (allowStaff) await db.Database.ExecuteSqlRawAsync("SELECT set_config('app.staff_scope', 'on', true)", ct);
+            await SetAsync(account, business, ct, allowStaff);
             return transaction;
         }
         catch
@@ -53,8 +52,22 @@ internal sealed class BusinessAccess(KhypuPymeDbContext db)
     public Task<int> LockBusinessAsync(Guid business, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({business.ToString()}, 3))", ct);
 
+    // PostgreSQL ejecuta las sentencias en orden y conserva los dos bloqueos hasta que termina la transacción.
+    public Task<int> LockCommandAsync(Guid account, Guid operation, Guid business, CancellationToken ct)
+    {
+        var requestKey = account.ToString("N") + operation.ToString("N");
+        return db.Database.ExecuteSqlInterpolatedAsync($"""
+            SELECT pg_advisory_xact_lock(hashtextextended({requestKey}, 4));
+            SELECT pg_advisory_xact_lock(hashtextextended({business.ToString()}, 3));
+            """, ct);
+    }
+
     // El último argumento de set_config hace que los valores duren solo esta transacción.
-    public Task<int> SetAsync(Guid account, Guid? business, CancellationToken ct) =>
+    public Task<int> SetAsync(Guid account, Guid? business, CancellationToken ct, bool allowStaff = false) =>
         db.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT set_config('app.account_id', {account.ToString()}, true), set_config('app.business_id', {business?.ToString() ?? ""}, true)", ct);
+            $"""
+            SELECT set_config('app.account_id', {account.ToString()}, true),
+                   set_config('app.business_id', {business?.ToString() ?? ""}, true),
+                   CASE WHEN {allowStaff} THEN set_config('app.staff_scope', 'on', true) END
+            """, ct);
 }

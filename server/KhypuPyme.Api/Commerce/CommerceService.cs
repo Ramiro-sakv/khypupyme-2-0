@@ -50,11 +50,8 @@ internal sealed class CommerceService(KhypuPymeDbContext db, BusinessAccess acce
             (x.PracticeOriginId != null) == practiceChannel, ct)
             ?? throw new CommerceFailure("No se encontró el negocio.", 404);
 
-        // Primero se bloquea la pareja cuenta + solicitud para detectar envíos duplicados.
-        var requestKey = accountId.ToString("N") + command.OperationId.ToString("N");
-        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({requestKey}, 4))", ct);
-        // Las autorizaciones del equipo y las operaciones comparten el bloqueo del negocio.
-        await access.LockBusinessAsync(businessId, ct);
+        // Se bloquea primero la solicitud y después el negocio, como en los reintentos y las autorizaciones del equipo.
+        await access.LockCommandAsync(accountId, command.OperationId, businessId, ct);
         var role = await StaffPermissions.RoleAsync(db, business, accountId, ct);
         if (business.OwnerId != accountId && role is null)
             throw new CommerceFailure("No se encontró el negocio.", 404);
@@ -71,16 +68,23 @@ internal sealed class CommerceService(KhypuPymeDbContext db, BusinessAccess acce
         }
 
         if (role is not null) StaffPermissions.DemandCommand(role, command);
-        if (await access.ClosedAsync(accountId, ct) || role is not null && await access.ClosedAsync(business.OwnerId, ct))
+        var owner = role is null ? accountId : business.OwnerId;
+        var originId = business.PracticeOriginId ?? businessId;
+        var restrictions = await db.Businesses.Where(x => x.Id == businessId).Select(_ => new
+        {
+            Closed = db.Set<AccountClosure>().Any(x => x.OwnerId == accountId || x.OwnerId == owner),
+            Deleting = db.Set<BusinessDeletion>().Any(x => x.BusinessId == originId),
+        }).SingleOrDefaultAsync(ct) ?? throw new CommerceFailure("No se encontró el negocio.", 404);
+        if (restrictions.Closed)
             throw new CommerceFailure("La cuenta tiene una solicitud de eliminación.", 403);
-        if (await access.DeletingAsync(business.PracticeOriginId ?? businessId, ct))
+        if (restrictions.Deleting)
             throw new CommerceFailure("El negocio tiene una limpieza pendiente.", 409);
 
         // Toda la operación comparte el mismo instante de referencia para evaluar la licencia y fechar los registros.
         var now = clock.GetUtcNow();
         // El cierre de una Caja existente también se permite con la licencia vencida.
         if (command.Kind != "close-cash")
-            await license.RequireAsync(business.OwnerId, business.PracticeOriginId ?? businessId, now, ct);
+            await license.RequireAsync(business.OwnerId, originId, now, ct);
         var practice = practiceChannel
             ? await db.Set<TimberPractice>().SingleOrDefaultAsync(x => x.SandboxId == businessId, ct)
             : null;
