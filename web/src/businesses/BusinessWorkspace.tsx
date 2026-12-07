@@ -1,7 +1,7 @@
 // Conecta la navegación con las pantallas del negocio activo. Aquí se decide qué vista se muestra y qué contexto recibe.
 
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { MouseEvent, ReactNode } from "react";
+import { lazy, Suspense, use, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ComponentType, MouseEvent, ReactNode } from "react";
 import { Icon } from "../ui/Icon";
 import { get } from "../api/client";
 import { businessApi } from "./models";
@@ -31,13 +31,10 @@ import type { Work } from "../services/work";
 import { equipmentIndustry, variantIndustry } from "../retail/ProductFields";
 
 const tradeViews = new Set(["ventas", "compras", "cotizaciones", "entradas"]);
-const loadTradePage = () => import("../commerce/TradePage").then((page) => ({ default: page.TradePage }));
-const TradePage = lazy(loadTradePage);
-if (tradeViews.has(new URLSearchParams(window.location.search).get("vista") ?? ""))
-  void loadTradePage().catch(() => undefined);
-const CatalogPage = lazy(() => import("../commerce/CatalogPage").then((page) => ({ default: page.CatalogPage })));
+const [TradePage, loadTradePage] = preparePage(() => import("../commerce/TradePage").then((page) => page.TradePage));
+const [CatalogPage, loadCatalogPage] = preparePage(() => import("../commerce/CatalogPage").then((page) => page.CatalogPage));
 const CustomersPage = lazy(() => import("../commerce/CustomersPage").then((page) => ({ default: page.CustomersPage })));
-const CashPage = lazy(() => import("../commerce/CashPage").then((page) => ({ default: page.CashPage })));
+const [CashPage, loadCashPage] = preparePage(() => import("../commerce/CashPage").then((page) => page.CashPage));
 const ExpensesPage = lazy(() => import("../commerce/ExpensesPage").then((page) => ({ default: page.ExpensesPage })));
 const ReceivablesPage = lazy(() => import("../commerce/ReceivablesPage").then((page) => ({ default: page.ReceivablesPage })));
 const DocumentPage = lazy(() => import("../commerce/Documents").then((page) => ({ default: page.DocumentPage })));
@@ -49,11 +46,44 @@ const SerialHistory = lazy(() => import("../retail/SerialHistory").then((page) =
 const ContainersPage = lazy(() => import("../retail/Containers").then((page) => ({ default: page.ContainersPage })));
 const DeliveriesPage = lazy(() => import("../retail/FurnitureDeliveries").then((page) => ({ default: page.DeliveriesPage })));
 
+function preparePage<Props extends object>(importPage: () => Promise<ComponentType<Props>>) {
+  type RenderPage = (props: Props) => ReactNode;
+  let loaded: RenderPage | undefined;
+  let pending: Promise<RenderPage> | undefined;
+  function load() {
+    pending ??= importPage().then((Page) => {
+      loaded = (props) => <Page {...props} />;
+      return loaded;
+    }, (error: unknown) => {
+      pending = undefined;
+      throw error;
+    });
+    return pending;
+  }
+  function PreparedPage(props: Props) {
+    // Si el código ya llegó, monta la pantalla en el mismo render y evita mostrar la espera de Suspense.
+    const render = loaded ?? use(load());
+    return render(props);
+  }
+  return [PreparedPage, load] as const;
+}
+
 const workspaceViews = [
   "inicio", "ayuda", "ventas", "compras", "cotizaciones", "catalogo", "entradas", "clientes", "caja", "fiados", "gastos", "historial", "documentos", "informes", "configuracion", "series", "envases", "entregas", "trabajos", "plan",
 ] as const;
 export type WorkspaceView = typeof workspaceViews[number];
 export type BusinessView = WorkspaceView | "negocios" | "crear";
+
+const frequentViews = ["ventas", "catalogo", "caja"] as const;
+
+function prepareScreen(view: string) {
+  const load = tradeViews.has(view) ? loadTradePage : view === "catalogo" ? loadCatalogPage : view === "caja" ? loadCashPage : undefined;
+  // Adelanta solo el código de la pantalla. Cada sección consulta datos al abrirse.
+  if (load) void load().catch(() => undefined);
+}
+
+prepareScreen(new URLSearchParams(window.location.search).get("vista") ?? "");
+
 // Comprueba el nombre llegado desde la URL contra las vistas conocidas antes de utilizarlo como una pantalla válida.
 export function isWorkspaceView(value: string | null): value is WorkspaceView {
   return workspaceViews.some((view) => view === value);
@@ -120,6 +150,18 @@ export function BusinessWorkspace({ accountId, business, industry, view, workId,
   const operational = !documentId && ["ventas", "compras", "catalogo", "caja"].includes(view);
 
   useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (!online || connection?.saveData || connection?.effectiveType?.includes("2g")) return;
+    const id = window.setTimeout(() => {
+      const allowed = staff ? staffViews[staff] ?? [] : frequentViews;
+      for (const next of frequentViews)
+        if (allowed.includes(next) && !(access.readOnly && tradeViews.has(next))) prepareScreen(next);
+      if (staff === "warehouse" && !access.readOnly) prepareScreen("compras");
+    }, 350);
+    return () => window.clearTimeout(id);
+  }, [access.readOnly, online, staff]);
+
+  useEffect(() => {
     if (more.current) more.current.open = false;
   }, [view, business.id, documentId, workId, focus]);
 
@@ -136,7 +178,7 @@ export function BusinessWorkspace({ accountId, business, industry, view, workId,
   // Recibe la vista y un objetivo opcional. Un atajo puede abrir la pantalla y dirigir el foco a la tarea que se quiere empezar.
   function go(next: BusinessView, target = "", work = "") {
     if (permitted && !permitted.includes(next)) return;
-    if (tradeViews.has(next)) void loadTradePage().catch(() => undefined);
+    prepareScreen(next);
     setDocument(undefined);
     setTradeArchive(undefined);
     setFocus(target);
@@ -163,8 +205,12 @@ export function BusinessWorkspace({ accountId, business, industry, view, workId,
       go(item.id);
     }
     const shortcut = Object.entries(shortcuts).find(([, target]) => target === item.id)?.[0].at(-1);
+    const prepare = () => {
+      if (!(access.readOnly && tradeViews.has(item.id))) prepareScreen(item.id);
+    };
     return <a href={"?vista=" + item.id} aria-current={view === item.id ? "page" : undefined}
-      aria-keyshortcuts={shortcut ? "Alt+Shift+" + shortcut : undefined} onClick={follow}>
+      aria-keyshortcuts={shortcut ? "Alt+Shift+" + shortcut : undefined}
+      onPointerEnter={prepare} onFocus={prepare} onClick={follow}>
       <Icon name={item.icon} /><span>{item.name}</span>
     </a>;
   }

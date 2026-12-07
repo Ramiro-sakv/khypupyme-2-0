@@ -21,9 +21,20 @@ internal sealed class PilotOptions(IConfiguration config, IWebHostEnvironment en
     // Carga el certificado que protege las claves del perfil y valida los ajustes indispensables antes de aceptar solicitudes.
     public X509Certificate2 LoadCertificate()
     {
-        if (emails.Count == 0 || string.IsNullOrWhiteSpace(config["Mail:Token"]) || string.IsNullOrWhiteSpace(config["Mail:From"]))
+        var remitente = config["Mail:From"];
+        if (emails.Count == 0 || string.IsNullOrWhiteSpace(config["Mail:Token"]) || string.IsNullOrWhiteSpace(remitente))
             throw new InvalidOperationException("Configura los correos invitados y el remitente del piloto.");
-        RequireDatabase(config.GetConnectionString("KhypuPyme"), application: true);
+        if (string.Equals(remitente.Trim(), "onboarding@resend.dev", StringComparison.OrdinalIgnoreCase) && emails.Count != 1)
+            throw new InvalidOperationException("El remitente de prueba de Resend requiere un solo correo invitado, el titular de Resend.");
+        var cadena = config.GetConnectionString("KhypuPyme");
+        RequireDatabase(cadena, application: true);
+        if (config.GetValue<bool>("Pilot:UsePrivateDatabase"))
+        {
+            var conexion = new NpgsqlConnectionStringBuilder(cadena);
+            if (conexion.Host != "127.0.0.1" || conexion.Port != 15432 || conexion.MaxPoolSize is < 1 or > 20 ||
+                !File.Exists(conexion.RootCertificate))
+                throw new InvalidOperationException("La base privada usa 127.0.0.1:15432, una CA de PostgreSQL y un máximo de 20 conexiones.");
+        }
         var encoded = config["Pilot:CertificateBase64"];
         var password = config["Pilot:CertificatePassword"];
         if (string.IsNullOrWhiteSpace(encoded) || string.IsNullOrWhiteSpace(password))

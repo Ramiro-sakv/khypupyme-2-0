@@ -19,6 +19,7 @@ internal sealed class EmailCodes(
 {
     public const string Registration = "registration";
     public const string Recovery = "recovery";
+    internal const int ValidityMinutes = 10;
     private readonly IDataProtector protector = protection.CreateProtector("KhypuPyme.EmailCodes.v1");
 
     // Bloquea operaciones del mismo correo durante la transacción. Así dos peticiones no consumen el mismo código a la vez.
@@ -63,7 +64,7 @@ internal sealed class EmailCodes(
         while (code == previousCode);
 
         challenge.ProtectedCode = protector.Protect(code);
-        challenge.ExpiresAt = now.AddMinutes(10);
+        challenge.ExpiresAt = now.AddMinutes(ValidityMinutes);
         challenge.SentAt = [..recent, now];
         challenge.Attempts = 0;
         challenge.Used = false;

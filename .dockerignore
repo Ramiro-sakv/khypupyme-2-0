@@ -4,6 +4,11 @@
 !server/**
 !web/
 !web/**
+!scripts/
+scripts/*
+!scripts/pilot/
+scripts/pilot/*
+!scripts/pilot/Start-Render.sh
 **/bin/
 **/obj/
 **/node_modules/

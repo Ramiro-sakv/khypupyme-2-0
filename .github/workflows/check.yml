@@ -63,6 +63,16 @@ jobs:
         run: |
           pnpm --dir web lint
           pnpm --dir web build
+      - name: Compilar la imagen del piloto y verificar su arranque seguro
+        run: |
+          bash -n scripts/pilot/Start-Render.sh
+          docker build -t khypupyme-piloto:check .
+          if docker run --rm --network none -e Pilot__UsePrivateDatabase=true \
+            -e Pilot__DatabasePeer=127.0.0.1 khypupyme-piloto:check > /tmp/piloto-arranque.log 2>&1; then
+            echo "La imagen aceptó una dirección fuera de Tailscale."
+            exit 1
+          fi
+          grep -F 'Pilot__DatabasePeer' /tmp/piloto-arranque.log
 
   secrets:
     name: Revisar secretos en Git

@@ -10,6 +10,12 @@ services:
         value: "true"
       - key: Pilot__UseRenderProxy
         value: "true"
+      - key: Pilot__UsePrivateDatabase
+        value: "true"
+      - key: Pilot__DatabasePeer
+        sync: false
+      - key: Pilot__TailscaleAuthKey
+        sync: false
       - key: Pilot__AllowedEmails
         sync: false
       - key: Pilot__CertificateBase64
@@ -19,6 +25,6 @@ services:
       - key: ConnectionStrings__KhypuPyme
         sync: false
       - key: Mail__From
-        sync: false
+        value: onboarding@resend.dev
       - key: Mail__Token
         sync: false

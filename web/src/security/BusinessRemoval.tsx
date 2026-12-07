@@ -51,7 +51,7 @@ function RemovalForm({ profile, hide, onRemoved }: { profile: BusinessProfile; h
   const [error, setError] = useState("");
   const [frozen, setFrozen] = useState(false);
   // Consulta si faltan reconocer resultados comerciales. La baja no debe empezar mientras todavía se tenga que resolver una operación incierta.
-  const pending = useCommerceData<CommandResult[]>("/unconfirmed");
+  const pending = useCommerceData<CommandResult[]>(workspace.pending ? null : "/unconfirmed");
   const blocked = !workspace.ready || !!workspace.pending || !pending.data || pending.data.length > 0 || workspace.busy;
 
   useEffect(() => {

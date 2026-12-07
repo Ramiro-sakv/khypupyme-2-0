@@ -17,8 +17,14 @@ internal sealed class LicenseAccess(KhypuPymeDbContext db)
             throw new CommerceFailure("El negocio está en modo de consulta. Activa un plan para registrar operaciones.", 403);
     }
 
-    public async Task<bool> ActiveAsync(Guid owner, Guid business, DateTimeOffset now, CancellationToken ct) =>
-        await db.Set<AccountTrial>().AnyAsync(x => x.OwnerId == owner && x.FirstBusinessId == business &&
-            x.StartedAt <= now && x.EndsAt > now, ct) ||
-        await Payments(owner, business).AnyAsync(x => x.State == "approved" && x.AccessFrom <= now && x.AccessUntil > now, ct);
+    public Task<bool> ActiveAsync(Guid owner, Guid business, DateTimeOffset now, CancellationToken ct)
+    {
+        var trials = db.Set<AccountTrial>()
+            .Where(x => x.OwnerId == owner && x.FirstBusinessId == business && x.StartedAt <= now && x.EndsAt > now)
+            .Select(_ => 1);
+        var paid = Payments(owner, business)
+            .Where(x => x.State == "approved" && x.AccessFrom <= now && x.AccessUntil > now)
+            .Select(_ => 1);
+        return trials.Concat(paid).AnyAsync(ct);
+    }
 }

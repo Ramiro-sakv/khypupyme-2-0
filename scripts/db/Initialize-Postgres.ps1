@@ -1,11 +1,18 @@
+param([switch]$Piloto)
+
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Postgres.Local.ps1')
+
+if ($Piloto) {
+    $script:LocalDatabases = @('khypupyme2_pilot')
+    $script:CredentialsPath = Join-Path (Split-Path -Parent $script:CredentialsPath) 'postgres-pilot.json'
+}
 
 Get-PostgresTool 'psql' | Out-Null
 & (Get-PostgresTool 'pg_isready') -h $script:PostgresHost -p $script:PostgresPort
 if ($LASTEXITCODE -ne 0) { throw 'Inicia el servicio PostgreSQL 18 y vuelve a ejecutar este script.' }
 
-Write-Host 'KhypuPyme2.0 | Preparar bases locales de desarrollo y pruebas'
+Write-Host "KhypuPyme 2.0 | Preparar: $($script:LocalDatabases -join ', ')"
 Write-Host 'Usa la contraseña del usuario postgres que elegiste al instalar PostgreSQL.'
 $adminSecret = Read-Host 'Contraseña de postgres' -AsSecureString
 $adminPassword = ([pscredential]::new('postgres', $adminSecret)).GetNetworkCredential().Password
@@ -15,8 +22,10 @@ try {
     if ([int]$version -lt 180000 -or [int]$version -ge 190000) { throw 'Se esperaba el servidor local PostgreSQL 18.' }
 
     if (-not (Test-Path -LiteralPath $script:CredentialsPath)) {
+        $nombres = ($script:LocalDatabases | ForEach-Object { "'$_'" }) -join ', '
+        $roles = ($script:LocalDatabases | ForEach-Object { "'${_}_owner'", "'${_}_app'" }) -join ', '
         $existing = Invoke-LocalPsql -User 'postgres' -Database 'postgres' -Password $adminPassword -Arguments @(
-            '-Atc', "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname IN ('khypupyme2_dev', 'khypupyme2_test')) OR EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('khypupyme2_dev_owner', 'khypupyme2_dev_app', 'khypupyme2_test_owner', 'khypupyme2_test_app'))"
+            '-Atc', "SELECT EXISTS (SELECT FROM pg_database WHERE datname IN ($nombres)) OR EXISTS (SELECT FROM pg_roles WHERE rolname IN ($roles))"
         )
         if ($existing -eq 't') { throw 'Ya existen nombres reservados sin el archivo local de credenciales. Revisa la instalación antes de continuar.' }
 

@@ -154,17 +154,16 @@ internal static class CommerceEndpoints
         var practice = http.GetEndpoint()?.Metadata.GetMetadata<PracticeCommerce>() is not null;
         await using var tx = await access.OpenAsync(owner, businessId, ct, allowStaff: !practice);
         await access.LockBusinessAsync(businessId, ct);
-        if (!await db.Businesses.AnyAsync(x => x.Id == businessId && (x.PracticeOriginId != null) == practice, ct))
-            return Results.NotFound();
-        var found = await db.Set<CommerceReceipt>().SingleOrDefaultAsync(x => x.AccountId == owner && x.Id == id && x.BusinessId == businessId, ct);
-        if (found is null) return Results.NotFound();
-        if (found.AcknowledgedAt is null)
+        var receipt = db.Set<CommerceReceipt>().Where(x => x.AccountId == owner && x.Id == id && x.BusinessId == businessId &&
+            db.Businesses.Any(b => b.Id == businessId && (b.PracticeOriginId != null) == practice));
+        var now = clock.GetUtcNow();
+        if (await receipt.Where(x => x.AcknowledgedAt == null)
+            .ExecuteUpdateAsync(update => update.SetProperty(x => x.AcknowledgedAt, now), ct) > 0)
         {
-            found.AcknowledgedAt = clock.GetUtcNow();
-            await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
+            return Results.NoContent();
         }
-        return Results.NoContent();
+        return await receipt.AnyAsync(ct) ? Results.NoContent() : Results.NotFound();
     }
 }
 
@@ -180,8 +179,9 @@ internal sealed class ReadCommerceScope(BusinessAccess access, KhypuPymeDbContex
         http.Response.Headers.CacheControl = "no-store";
         var account = BusinessAccess.AccountId(http);
         await using var tx = await access.OpenAsync(account, business, ct, IsolationLevel.RepeatableRead, allowStaff: !practice);
-        var allowed = await db.Businesses.SingleOrDefaultAsync(x => x.Id == business && (x.PracticeOriginId != null) == practice, ct);
-        if (allowed is null || await access.DeletingAsync(allowed.PracticeOriginId ?? allowed.Id, ct)) return Results.NotFound();
+        var allowed = await db.Businesses.SingleOrDefaultAsync(x => x.Id == business && (x.PracticeOriginId != null) == practice &&
+            !db.Set<BusinessDeletion>().Any(d => d.BusinessId == (x.PracticeOriginId ?? x.Id)), ct);
+        if (allowed is null) return Results.NotFound();
         var delegated = allowed.OwnerId != account;
         if (delegated)
         {
