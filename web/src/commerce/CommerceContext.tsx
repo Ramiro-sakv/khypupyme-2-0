@@ -35,6 +35,7 @@ export function CommerceProvider({ accountId, businessId, businessName, children
   const [pending, setPending] = useState<PendingRecord>();
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [acknowledging, setAcknowledging] = useState(false);
   const [revision, setRevision] = useState(0);
   const [confirmation, setConfirmation] = useState<Confirmation>();
   const [notice, setNotice] = useState("");
@@ -56,21 +57,29 @@ export function CommerceProvider({ accountId, businessId, businessName, children
     return () => { active = false; window.removeEventListener("focus", read); };
   }, [scope]);
 
-  // Comprueba primero que la respuesta sea del intento enviado. Luego avisa al servidor que se recibió el resultado y actualiza el historial de la pantalla.
-  async function finish(record: PendingRecord, result: CommandResult) {
+  // El servidor ya confirmó la transacción. Las lecturas pueden actualizarse mientras se registra que llegó el resultado.
+  function finish(record: PendingRecord, result: CommandResult) {
     if (result.operationId !== record.command.operationId || result.kind !== record.command.kind)
       throw new Error("La respuesta no coincide con la solicitud. Consulta su estado.");
-    await change(path + "/commands/" + result.operationId + "/ack", "POST");
-    try {
-      await clearRequest(record, true);
-      setPending(undefined);
-    } catch {
-      setNotice("La operación fue confirmada. La limpieza local sigue pendiente y se puede consultar de nuevo.");
-    }
-    setConfirmation({ result, draft: record.draft });
     setRevision((current) => current + 1);
-    onConfirmed?.(result);
+    setAcknowledging(true);
+    void acknowledge(record, result);
     return result;
+  }
+
+  async function acknowledge(record: PendingRecord, result: CommandResult) {
+    try {
+      // Conserva el intento original hasta que el servidor acuse recibo y se pueda retirar el borrador vinculado.
+      await change(path + "/commands/" + result.operationId + "/ack", "POST");
+      await clearRequest(record, true);
+      setPending((current) => current?.command.operationId === result.operationId ? undefined : current);
+      setConfirmation({ result, draft: record.draft });
+      onConfirmed?.(result);
+    } catch {
+      setNotice("La operación se guardó. Pulsa Consultar estado para terminar de cerrar el registro.");
+    } finally {
+      setAcknowledging(false);
+    }
   }
 
   async function send(record: PendingRecord) {
@@ -89,7 +98,7 @@ export function CommerceProvider({ accountId, businessId, businessName, children
       setStatus("unknown");
       throw new Error("No se pudo confirmar la respuesta. Consulta la solicitud antes de reintentar.", { cause: error });
     }
-    try { return await finish(record, result); }
+    try { return finish(record, result); }
     catch {
       setStatus("unknown");
       throw new Error("El servidor respondió. Consulta la solicitud para terminar de revisar su resultado.");
@@ -142,7 +151,7 @@ export function CommerceProvider({ accountId, businessId, businessName, children
     setStatus("unknown");
     try {
       const result = await get<CommandResult>(path + "/commands/" + record.command.operationId);
-      await finish(record, result);
+      finish(record, result);
       setNotice(documentName(result.kind) + " confirmada.");
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
@@ -177,11 +186,12 @@ export function CommerceProvider({ accountId, businessId, businessName, children
       done={() => { approval.resolve(); setApproval(undefined); }}
       cancel={() => { approval.reject(new Error("La corrección se canceló.")); setApproval(undefined); }} />}
     {pending && <div className="pending-box">
-      <strong>{busy ? "Consultando operación…" : "Solicitud pendiente de " + documentName(pending.command.kind).toLowerCase()}</strong>
+      <strong>{acknowledging ? "Operación guardada. Cerrando el registro…" :
+        busy ? "Consultando operación…" : "Solicitud pendiente de " + documentName(pending.command.kind).toLowerCase()}</strong>
       <span>{pending.command.operationId}</span>
       <div className="inline-actions">
-        <Button variant="secondary" disabled={busy} onClick={() => void inspect(pending)}>Consultar estado</Button>
-        {status === "missing" && <Button disabled={busy} onClick={() => void retry(pending)}>Reintentar solicitud</Button>}
+        <Button variant="secondary" disabled={busy || acknowledging} onClick={() => void inspect(pending)}>Consultar estado</Button>
+        {status === "missing" && <Button disabled={busy || acknowledging} onClick={() => void retry(pending)}>Reintentar solicitud</Button>}
       </div>
     </div>}
     {notice && <Alert>{notice}</Alert>}
