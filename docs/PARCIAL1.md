@@ -13,7 +13,7 @@ Microsoft Edge ejecutó la web compilada en Windows con la API .NET 10 y Postgre
 
 La compilación .NET en Release terminó con cero advertencias y cero errores. ESLint y TypeScript finalizaron correctamente. Vite compiló y emitió un aviso de tamaño para los módulos de PDF y fuentes. Ambos criterios se ejecutaron con **Test-Parcial1.ps1** y el PDF se verificó por número, importe y aviso no fiscal. La guía para repetir la comprobación está en el [README](../README.md#primer-parcial-de-práctica-interna).
 
-La venta pasa de **TradePage** al endpoint de comandos, que comprueba el contexto del dueño y delega en **TradeOperations**. **CommerceService** coordina la transacción. **StockReads** atiende la consulta previa. El historial y el PDF se basan en el documento ya confirmado.
+La venta pasa de **PantallaOperacion** al endpoint de comandos, que comprueba el contexto del dueño y delega en **RegistrarVenta**. **ProcesarOperacionComercial** coordina la transacción. **ConsultarExistencias** atiende la consulta previa. El historial y el PDF se basan en el documento ya confirmado.
 
 Esta comprobación cubre el recorrido de maderas en el entorno local. La eficiencia en comercios reales y la aceptación de los otros rubros se evaluarán con comerciantes, tomando tiempos y registrando diferencias de stock.
 

@@ -1,0 +1,3 @@
+overrides:
+  "cross-spawn@<7.1.2": 7.1.2
+  "@capacitor/cli>tar": 8.0.4

@@ -39,10 +39,34 @@ Estas referencias describen flujos de comercios, fabricantes y productos. Las de
 | Taller y reparación | Se recibe el equipo, se diagnostica, se aprueba el presupuesto y se reparte tiempo entre reparación y espera de repuestos. | Una orden en reparación puede quedar en espera con el repuesto faltante. Para marcarla lista debe reanudarse. Inicio abre esa cola de forma directa. [Odoo · Órdenes de reparación](https://www.odoo.com/documentation/19.0/applications/inventory_and_mrp/repairs/repair_orders.html) | Reparación de Bs 120 esperando una batería. Registrar qué falta, reanudar y cobrar repuesto y mano de obra. Confirmar quién avisa al cliente y cómo ubican el equipo recibido. |
 | Artesanía y productos terminados | Las piezas listas se venden de inmediato. Los encargos requieren especificaciones, presupuesto y fecha prometida. | Inicio separa cobrar piezas listas de tomar un encargo y consultar compromisos próximos. [Etsy · Personalización](https://help.etsy.com/hc/en-us/articles/360000344528-How-to-Offer-Personalized-Listings) | Canasta lista a Bs 65 y encargo personalizado a Bs 85. Confirmar qué especificaciones conviene fijar antes de empezar a producir. |
 
-## Cambiar el código después
+## Dónde vive la regla de cada rubro
 
-- **Cambiar el Inicio de un rubro.** Edita su entrada en `web/src/businesses/industryWorkflows.ts`. Inicio y Configuración usan esa misma configuración. `IndustryOperations.tsx` compone tarjetas, indicadores y errores. Mantén los destinos en `BusinessWorkspace.tsx`.
-- **Cambiar un filtro o un indicador.** Usa el módulo de consulta correspondiente. Lotes en `Retail/StoreReads.cs`, despachos en `Retail/FurnitureDeliveries.cs`, envases en `Retail/ContainerService.cs` y trabajos en `Services/WorkQueries.cs`. Aplica filtros sobre la consulta del negocio antes de paginar. Reutiliza `CommerceReads.Search` para tratar los caracteres especiales como texto.
-- **Cambiar una transición.** Actualiza `Services/WorkOperations.cs` y su acción equivalente en `web/src/services/WorkPages.tsx`. La interfaz presenta el siguiente paso. El servidor valida negocio, estado, revisión y fecha. Las transiciones protegidas usan la aprobación y auditoría de `CorrectionAudit.cs`.
-- **Mantener las transacciones.** Los comandos entran por `CommerceService`, que controla la solicitud repetida y crea el contexto de transacción. Usa el contexto existente para validar y guardar toda la operación. El frontend compone formularios con `useCommercialForm` y lee mediante `useCommerceData`. La frontera HTTP conserva el contrato OpenAPI.
-- **Verificar un cambio de API.** Compila .NET, regenera tipos con `pnpm --dir web generate:api` y ejecuta los bloques de prueba del rubro. Incluye el flujo normal, una excepción y otro negocio. `scripts/Prepare-IndustryDemo.mjs` solo crea cuentas nuevas de prueba y prepara ejemplos mediante la API de desarrollo local.
+En el backend abre `server/KhypuPyme.Api/Rubros` y en la web abre `web/src/rubros`. En esta tabla las carpetas sin el prefijo `Rubros` están directamente dentro del proyecto C# o de `web/src`. Todos los perfiles conservan su identificador.
+
+| Rubro | Id | Backend | Web |
+| --- | --- | --- | --- |
+| Maderas y barraca | `timber` | `Rubros/Maderas` | `rubros/maderas` |
+| Tienda de barrio / 24 horas | `convenience` | `Rubros/Lotes` | `rubros/lotes` |
+| Ropa y accesorios | `clothing` | `Rubros/Variantes`, `Devoluciones` | `rubros/variantes`, `devoluciones` |
+| Electrodomésticos | `appliances` | `Rubros/Equipos` | `rubros/equipos` |
+| Abarrotes y minimercado | `grocery` | `Rubros/Lotes` | `rubros/lotes` |
+| Bebidas y distribuidora | `beverages` | `Rubros/Lotes`, `Rubros/Envases` | `rubros/lotes`, `rubros/envases` |
+| Cosméticos y cuidado personal | `cosmetics` | `Rubros/Lotes`, `Rubros/Perfiles` | `rubros/lotes`, `rubros/perfiles` |
+| Productos para mascotas | `pets` | `Rubros/Lotes` | `rubros/lotes` |
+| Calzado | `footwear` | `Rubros/Variantes`, `Devoluciones` | `rubros/variantes`, `devoluciones` |
+| Electrónica y accesorios | `electronics` | `Rubros/Equipos`, `Ventas` | `rubros/equipos`, `operaciones` |
+| Ferretería y herramientas | `hardware` | `Rubros/Especialidades`, `Rubros/Lotes` | `rubros/especialidades`, `rubros/lotes` |
+| Repuestos y accesorios de vehículos | `spareParts` | `Rubros/Especialidades`, `Catalogo` | `rubros/especialidades`, `inventario` |
+| Librería y papelería | `stationery` | `Rubros/Especialidades` | `rubros/impresion` |
+| Muebles y decoración | `furniture` | `Rubros/Materiales`, `Entregas` | `rubros/materiales`, `entregas` |
+| Cerámicas y revestimientos | `ceramics` | `Rubros/Materiales`, `Rubros/Lotes` | `rubros/materiales`, `rubros/lotes` |
+| Cementos y aglomerantes | `cement` | `Rubros/Materiales`, `Rubros/Lotes` | `rubros/materiales`, `rubros/lotes` |
+| Peluquería y belleza | `beauty` | `Servicios` | `servicios` |
+| Limpieza y mantenimiento | `cleaning` | `Servicios` | `servicios` |
+| Servicios profesionales | `professional` | `Servicios` | `servicios` |
+| Taller y reparación | `repair` | `Servicios` | `servicios` |
+| Artesanía y productos terminados | `crafts` | `Servicios`, `Ventas` | `servicios`, `operaciones` |
+
+- El catálogo central de perfiles vive en `Rubros/Perfiles/CatalogoRubros.cs`. La web agrupa las acciones y alertas de Inicio en `rubros/perfiles/recorridos.ts` y `rubros/perfiles/OperacionesRubro.tsx`.
+- Los trabajos y citas comparten `Servicios/OperacionesTrabajo.cs` y `servicios/PantallasTrabajo.tsx`. Las transiciones protegidas dejan evidencia en la auditoría.
+- Compras, ventas, devoluciones y cobros comparten la [transacción comercial](../server/KhypuPyme.Api/Operaciones/TransaccionComercial.cs). Conserva el contexto del negocio y la solicitud cuando añadas una regla compartida.

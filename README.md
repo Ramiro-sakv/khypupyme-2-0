@@ -18,12 +18,15 @@ Esta versión permite ejecutar una demostración local con datos ficticios. Usa 
 |---|---|
 | [web/src](web/src) | Selector de negocios, pantallas, carrito, consulta de disponibilidad y regeneración de PDF. |
 | [server/KhypuPyme.Api](server/KhypuPyme.Api) | Identidad, acceso por negocio, reglas de cada operación y API. |
-| [Persistence/Migrations](server/KhypuPyme.Api/Persistence/Migrations) | Esquema relacional, migraciones y políticas de acceso a filas. |
+| [Migraciones PostgreSQL](server/KhypuPyme.Api/Infraestructura/Persistencia/Migrations) | Esquema relacional, migraciones y políticas de acceso a filas. |
 | [scripts](scripts) | Preparación de PostgreSQL, arranque local y verificaciones con cuentas ficticias. |
 
 La evolución funcional está en [PROGRESO.md](PROGRESO.md) y el estudio de los flujos en [Operación por rubro](docs/OPERACION-POR-RUBRO.md). El contexto de la primera versión se conserva en el [repositorio anterior](https://github.com/Ramiro-sakv/khypupyme-app/tree/5147dfd).
-Para los instaladores privados y la configuración de Render y Neon, consulta [PILOTO.md](PILOTO.md).
+Para los instaladores privados y la conexión de Render con PostgreSQL en la PC, consulta [PILOTO.md](PILOTO.md).
 
+
+Consulta [Arquitectura y mantenimiento](docs/ARQUITECTURA.md) para comparar la
+estructura con otros proyectos, ubicar cambios por carpeta y preparar un respaldo cifrado.
 
 ## Preparación en Windows
 
@@ -97,11 +100,35 @@ de su plataforma y puede revocarlo en `/connect/revoke`. Windows usa
 Los tokens de este flujo local usan claves efímeras y requieren un nuevo ingreso tras reiniciar la API.
 El piloto alojado requerirá claves persistentes y verificar el retorno y el almacenamiento en cada instalador.
 
+## Leer el código en Visual Studio
+
+Abre `KhypuPyme.slnx`. El código C# queda en `server/KhypuPyme.Api` y los componentes React en `web/src`. El [mapa técnico](docs/ARQUITECTURA.md) muestra dónde seguir una venta desde el carrito hasta PostgreSQL y el [mapa de rubros](docs/OPERACION-POR-RUBRO.md) indica dónde se aplican las reglas de cada perfil.
+
+- [Program.cs](server/KhypuPyme.Api/Program.cs) registra servicios, seguridad y rutas. [launchSettings.json](server/KhypuPyme.Api/Properties/launchSettings.json) define el puerto 5182 para el perfil Local. El script de arranque también admite un puerto explícito.
+- [KhypuPymeDbContext.cs](server/KhypuPyme.Api/Infraestructura/Persistencia/KhypuPymeDbContext.cs) conecta el código con los mapeos. En `Infraestructura/Persistencia/Migrations`, `Up` aplica el cambio y `Down` describe su reversión. Las clases auxiliares `*.Designer.cs` y el snapshot describen el modelo para EF Core. En pgAdmin, expande `khypupyme2_dev` → **Schemas** → `khypupyme` → **Tables**.
+- [Aplicacion.tsx](web/src/Aplicacion.tsx) decide la pantalla según la sesión. [EspacioNegocio.tsx](web/src/negocios/EspacioNegocio.tsx) reúne el Inicio y la navegación de cada negocio. [PanelRevision.tsx](web/src/interfaz/PanelRevision.tsx) presenta el panel Revisar y restituye el foco al cerrarlo.
+- [schema.d.ts](web/src/api/schema.d.ts) describe las peticiones y respuestas a partir de OpenAPI. Para regenerarlo, compila .NET y ejecuta `pnpm --dir web generate:api`. `web/android` usa Capacitor y `web/src-tauri` usa Tauri para empaquetar esta misma interfaz.
+
+## Dónde viven los scripts
+
+| Carpeta | Responsabilidad |
+| --- | --- |
+| [scripts/dev](scripts/dev) | Arranque de la API y de la web compilada en Windows. |
+| [scripts/db](scripts/db) | Bases locales, versiones del esquema, permisos y respaldos. |
+| [scripts/tests](scripts/tests) | Pruebas por tema, recorridos del navegador y utilidades de prueba. |
+| [scripts/pilot](scripts/pilot) | Preparación de datos ficticios e instaladores para el piloto. |
+
+Los comandos habituales de PowerShell siguen disponibles directamente en `scripts`.
+[Test-Block4.ps1](scripts/Test-Block4.ps1) acepta los mismos identificadores de
+bloque. [scenarios.json](scripts/tests/scenarios.json) vincula esos identificadores
+con los archivos de cada tema.
+
 ## Comprobar
 
 - `GET /api/v1/health/api` verifica que la API responde.
 - `GET /api/v1/health/database` verifica el acceso a PostgreSQL y al esquema migrado.
 - `GET /openapi/v1.json` sirve el contrato en el perfil de desarrollo de la API.
+- [Swagger UI](http://127.0.0.1:5182/swagger/) muestra el contrato y permite probar rutas en desarrollo. Para empezar, abre **Health**, elige una ruta **GET** y pulsa **Try it out** y **Execute**.
 - `& 'C:\Program Files\PostgreSQL\18\bin\pg_isready.exe' -h 127.0.0.1 -p 5432` comprueba PostgreSQL directamente.
 
 Si cambia el contrato, compila y regenera los tipos de TypeScript.
