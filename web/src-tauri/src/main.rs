@@ -15,7 +15,7 @@ async fn native_save_file(app: AppHandle, name: String, content: String) -> Resu
         || !nombre_base.bytes().all(|caracter| {
             caracter.is_ascii_alphanumeric() || caracter == b'-' || caracter == b'_'
         })
-        || !matches!(extension_archivo, "pdf" | "json")
+        || !matches!(extension_archivo, "pdf" | "json" | "xml")
     {
         return Err("Nombre de archivo inválido.".into());
     }
@@ -40,6 +40,13 @@ async fn native_save_file(app: AppHandle, name: String, content: String) -> Resu
     .map_err(|_| "No se pudo abrir el diálogo de archivos.".to_owned())?
 }
 
+#[tauri::command]
+fn native_print_receipt(window: tauri::WebviewWindow) -> Result<(), String> {
+    window
+        .print()
+        .map_err(|_| "No se pudo abrir el diálogo de impresión.".into())
+}
+
 fn main() {
     tauri::Builder::default()
         .manage(navegador::RetornoIngreso::default())
@@ -57,7 +64,8 @@ fn main() {
             sesion::native_load,
             sesion::native_save,
             sesion::native_clear,
-            native_save_file
+            native_save_file,
+            native_print_receipt
         ])
         .run(tauri::generate_context!())
         .expect("No se pudo iniciar KhypuPyme.");

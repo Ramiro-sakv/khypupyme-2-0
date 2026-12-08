@@ -20,6 +20,7 @@ function construirComprobante(registro: EntryDocument): TDocumentDefinitions {
   if (registro.practice) content.push({ text: "PRÁCTICA — DATOS FICTICIOS", bold: true, color: "#784622", margin: [0, 5, 0, 0] });
   if (registro.customerName) content.push({ text: registro.customerName });
   if (registro.method) content.push({ text: "Forma de pago · " + etiquetaFormaPago(registro.method) });
+  if (registro.sourceNumber) content.push({ text: "Operación de origen · " + registro.sourceNumber });
   if (registro.note) content.push({ text: registro.note, margin: [0, 5, 0, 0] });
 
   if (registro.lines.length > 0) {

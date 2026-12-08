@@ -825,6 +825,33 @@ namespace KhypuPyme.Api.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("KhypuPyme.Api.Compras.ArchivoFacturaProveedor", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompraId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Formato")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<byte[]>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset>("RegistradoEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("BusinessId", "CompraId", "Formato");
+
+                    b.ToTable("supplier_invoice_files", "khypupyme", t =>
+                        {
+                            t.HasCheckConstraint("supplier_invoice_files_content", "\"Formato\" IN ('pdf','xml') AND octet_length(\"Contenido\") BETWEEN 1 AND 2097152");
+                        });
+                });
+
             modelBuilder.Entity("KhypuPyme.Api.Retail.ContainerBalance", b =>
                 {
                     b.Property<Guid>("BusinessId")
@@ -1928,6 +1955,21 @@ namespace KhypuPyme.Api.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("BusinessId", "SaleId")
                         .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("KhypuPyme.Api.Compras.ArchivoFacturaProveedor", b =>
+                {
+                    b.HasOne("KhypuPyme.Api.Businesses.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("KhypuPyme.Api.Commerce.Entry", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "CompraId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

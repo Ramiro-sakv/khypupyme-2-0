@@ -27,6 +27,7 @@ const android = registerPlugin<{
   save(input: { name: Secret; value: string }): Promise<void>;
   clear(input: { name: Secret }): Promise<void>;
   saveFile(input: { name: string; content: string }): Promise<void>;
+  printReceipt(input: { title: string; html: string }): Promise<void>;
 }>("PilotBridge");
 
 // Agrupa las llamadas al adaptador nativo para abrir el navegador y recuperar o conservar datos de sesión.
@@ -37,6 +38,20 @@ export const puenteNativo = {
   save: (nombre: Secret, valor: string) => platform === "android" ? android.save({ name: nombre, value: valor }) : invoke<void>("native_save", { name: nombre, value: valor }),
   clear: (nombre: Secret) => platform === "android" ? android.clear({ name: nombre }) : invoke<void>("native_clear", { name: nombre }),
 };
+
+// Usa el diálogo nativo de cada plataforma para que la persona elija impresora, tamaño y copias.
+export async function abrirImpresion(titulo: string, contenido: string, estilos: string) {
+  if (platform === "windows") {
+    await invoke<void>("native_print_receipt");
+  } else if (platform === "android") {
+    const html = '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
+      '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">' +
+      '<style>' + estilos + '</style></head><body class="impresion-nativa">' + contenido + '</body></html>';
+    await android.printReceipt({ title: titulo, html });
+  } else {
+    window.print();
+  }
+}
 
 // Usa la forma de guardar que ofrece cada plataforma. El contenido del archivo ya fue preparado por el código que llama a esta función.
 export async function descargarArchivo(blob: Blob, nombre: string) {

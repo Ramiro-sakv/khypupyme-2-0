@@ -10,6 +10,8 @@ import { maderaDeComprobante, unidadDeComprobante } from "../rubros/maderas/medi
 import { describirLinea, cantidadLinea, tarifaLinea, cantidadRestante, unidadDevolucion, etiquetasUnidades } from "../rubros/lotes/medidas";
 import { EditarCambio } from "../devoluciones/EditarCambio";
 import { ExportarRegistros } from "./ExportarRegistros";
+import { VistaImpresion } from "./VistaImpresion";
+import { FacturasProveedor } from "./FacturasProveedor";
 
 const PanelEntrega = lazy(() => import("../entregas/EntregasMuebles").then((pagina) => ({ default: pagina.PanelEntrega })));
 
@@ -93,7 +95,8 @@ export function PantallaComprobantes({ id, back, convert, openSerial, deliveries
   const data = useDatosComerciales<EntryDocument>("/documents/" + id);
   const document = data.data;
   const importe = document && importeComprobante(document);
-  const { showDocument, staffRole } = useComercio();
+  const { showDocument, businessId, staffRole } = useComercio();
+  const [vistaImpresion, cambiarVistaImpresion] = useState(false);
   const [error, setError] = useState("");
   const [loadingPdf, setLoadingPdf] = useState(false);
   const [action, setAction] = useState<"return" | "void" | "exchange" | null>(null);
@@ -114,7 +117,10 @@ export function PantallaComprobantes({ id, back, convert, openSerial, deliveries
       <Tarjeta className="document-header">
         <div className="page-heading">
           <div><h2>{document.number}</h2><p>{document.businessName} · {etiquetaFecha(document.date)}</p></div>
-          <Boton icon="document" onClick={() => void guardarPdf()} disabled={loadingPdf}>{loadingPdf ? "Generando…" : "Guardar PDF"}</Boton>
+          <div className="inline-actions">
+            <Boton icon="print" aria-haspopup="dialog" onClick={() => cambiarVistaImpresion(true)}>Imprimir comprobante</Boton>
+            <Boton variant="secondary" icon="document" onClick={() => void guardarPdf()} disabled={loadingPdf}>{loadingPdf ? "Generando…" : "Guardar PDF"}</Boton>
+          </div>
         </div>
         <p>Comprobante no fiscal</p>
         {document.practice && <Aviso>PRÁCTICA — DATOS FICTICIOS</Aviso>}
@@ -135,6 +141,7 @@ export function PantallaComprobantes({ id, back, convert, openSerial, deliveries
         {document.work && openWork && <Boton variant="plain" onClick={() => openWork(document.work!.id)}>
           Ver cita u orden · {document.work.title}</Boton>}
       </Tarjeta>
+      {vistaImpresion && <VistaImpresion registro={document} ambito={businessId} cerrar={() => cambiarVistaImpresion(false)} />}
       {document.lines.length > 0 && <Tarjeta><TablaDatos caption="Productos confirmados"
         columns={document.kind === "open-cement" ? ["Producto", "Cantidad", "Valor"] : ["Producto", "Cantidad", "Importe unitario", "Subtotal"]}
         rows={document.lines.map((linea) => ({ id: linea.lineId, cells: [
@@ -150,6 +157,7 @@ export function PantallaComprobantes({ id, back, convert, openSerial, deliveries
           </div>]),
           bob(linea.subtotalMinor),
         ] }))} /></Tarjeta>}
+      {!staffRole && !document.practice && document.kind === "purchase" && <FacturasProveedor compra={document.id} numero={document.number} />}
       {document.containers.length > 0 && <Tarjeta><TablaDatos caption="Envases" columns={["Tipo", "Entrada", "Entregados", "Devueltos", "Saldo del cliente"]}
         rows={document.containers.map((fila) => ({ id: fila.name, cells: [fila.name, fila.added, fila.delivered, fila.returned, fila.customerBalance ?? "—"] }))} /></Tarjeta>}
       {deliveries && document.kind === "sale" && <PanelEntrega document={document} />}

@@ -57,7 +57,7 @@ public sealed record EntryDocument(Guid Id, string Number, string Kind, DateOnly
     string BusinessName, Guid? CustomerId, string? CustomerName, string? Method, string Note,
     long TotalMinor, long DiscountMinor, long CashDeltaMinor, long DebtDeltaMinor, Guid? SourceId,
     bool Linked, DocumentLine[] Lines, string? TimberUnits, bool Practice, long DebtBalanceMinor, ContainerMovementInfo[] Containers,
-    DeliveryInfo? Delivery, WorkCharge? Work);
+    DeliveryInfo? Delivery, WorkCharge? Work, string? SourceNumber = null);
 public sealed record DocumentLine(Guid ProductId, string Name, string Code, int Quantity, long UnitMinor,
     long SubtotalMinor, long CostMinor, bool? Restocked, int ReturnedQuantity,
     Guid LineId, string? Species, TimberDimensions? Timber, LineDetails? Details, decimal ReturnedBaseQuantity);

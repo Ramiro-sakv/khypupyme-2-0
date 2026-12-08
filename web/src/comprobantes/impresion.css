@@ -1,0 +1,109 @@
+.panel-impresion {
+  box-sizing: border-box;
+  inline-size: min(48rem, calc(100% - 1.25rem));
+  max-block-size: 90dvh;
+  padding: 0;
+  border: 1px solid #b3c1b9;
+  border-radius: 1rem;
+  color: #132822;
+  background: #eff1eb;
+  overflow: auto;
+}
+
+.panel-impresion::backdrop { background: rgb(15 30 24 / .54); }
+
+.impresion-controles {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: #fffcf6;
+  border-block-end: 1px solid #d4ddd3;
+  padding: .85rem 1rem;
+}
+
+.impresion-cabecera, .impresion-ajustes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+}
+
+.impresion-cabecera { justify-content: space-between; }
+.impresion-cabecera h2 { margin: 0; font-size: 1.15rem; }
+.impresion-ajustes { margin-block-start: .75rem; }
+.impresion-ajustes .trade-check { min-block-size: 44px; }
+.impresion-ajustes > .ui-button { margin-inline-start: auto; }
+
+.papel-comprobante {
+  display: grid;
+  justify-items: center;
+  gap: .75rem;
+  padding: .85rem;
+  color: #141414;
+}
+
+.comprobante-impreso {
+  box-sizing: border-box;
+  inline-size: min(100%, var(--ancho-papel));
+  background: white;
+  color: #141414;
+  border: 1px solid #d3dad3;
+  padding: 3mm var(--margen-lateral, 3mm);
+  overflow-wrap: anywhere;
+  font: 10pt/1.33 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.formato-rollo-58 { --ancho-papel: 58mm; --margen-lateral: 5.5mm; }
+.formato-rollo-69-5 { --ancho-papel: 69.5mm; --margen-lateral: 6.25mm; }
+.formato-rollo-76 { --ancho-papel: 76mm; --margen-lateral: 6.5mm; }
+.formato-rollo-80 { --ancho-papel: 80mm; --margen-lateral: 4mm; }
+.formato-a4 { --ancho-papel: 190mm; }
+
+.comprobante-impreso p { margin: .2em 0; }
+.comprobante-impreso b, .comprobante-impreso strong { font-weight: 650; }
+.impreso-cabecera { display: grid; text-align: center; border-block-end: 1px dashed; padding-block-end: .5em; margin-block-end: .5em; }
+.impreso-cabecera strong { font-size: 1.12em; }
+.impreso-nota { white-space: pre-wrap; }
+.impreso-lineas, .impreso-envases ul { list-style: none; margin: .45em 0; padding: 0; }
+.impreso-lineas > li { padding: .34em 0; border-block-end: 1px solid #b9b9b9; }
+.impreso-importes { display: flex; justify-content: space-between; gap: .45em; }
+.impreso-importes > :last-child { flex: none; text-align: end; white-space: nowrap; }
+.impreso-resumen { margin-block-start: .6em; }
+.impreso-total { font-size: 1.12em; padding-block: .25em; }
+.comprobante-impreso .impreso-firma { border-block-start: 1px solid; margin-block-start: 2.5em; padding-block-start: .3em; }
+
+@page comprobante-hoja { size: A4; margin: 10mm; }
+@page comprobante-rollo { margin: 0; }
+
+@media print {
+  body:has(> .panel-impresion[open]),
+  body.impresion-nativa { display: block; margin: 0; padding: 0; background: white; }
+  body:has(> .panel-impresion[open] .formato-a4),
+  body.impresion-nativa:has(.formato-a4) { page: comprobante-hoja; }
+  body:has(> .panel-impresion[open]) > :not(.panel-impresion),
+  .panel-impresion .impresion-controles { display: none !important; }
+  .panel-impresion[open] {
+    position: static;
+    display: block;
+    inline-size: auto;
+    max-inline-size: none;
+    max-block-size: none;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    overflow: visible;
+    background: white;
+  }
+  .panel-impresion::backdrop { display: none; }
+  .papel-comprobante { display: block; padding: 0; }
+  .comprobante-impreso { border: 0; page: comprobante-rollo; break-inside: avoid; }
+  .comprobante-impreso.formato-a4 { page: comprobante-hoja; padding: 0; }
+  .impreso-cabecera, .impreso-lineas > li, .impreso-resumen, .impreso-firma { break-inside: avoid; }
+  .comprobante-impreso + .comprobante-impreso { margin-block-start: 4mm; border-block-start: 1px dashed; }
+  .comprobante-impreso.formato-a4 + .comprobante-impreso.formato-a4 {
+    break-before: page;
+    margin-block-start: 0;
+    border: 0;
+  }
+}

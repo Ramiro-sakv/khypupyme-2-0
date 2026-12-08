@@ -11,6 +11,7 @@ import { ConfigurarOperacion, ConfigurarRubro } from "./ReglasNegocio";
 import type { VistaArea } from "./EspacioNegocio";
 import { TarjetaInstalacion } from "../infraestructura/instalacion/InstalarAplicacion";
 import { PanelEquipo } from "../equipo/PanelEquipo";
+import { ConfigurarImpresion } from "../comprobantes/ConfigurarImpresion";
 
 export function ConfigurarNegocio({ profile, industry, openPlan, onRemoved, accountControls, navigate, settingsError, refreshSettings }: {
   profile: PerfilNegocio;
@@ -79,6 +80,7 @@ export function ConfigurarNegocio({ profile, industry, openPlan, onRemoved, acco
         <Tarjeta><h2>Reglas de operación</h2><Aviso>Esta versión del servidor aún no admite estas preferencias.</Aviso></Tarjeta>}
       <ConfigurarRubro industry={profile.industry} navigate={navigate} />
     </div>
+    <ConfigurarImpresion key={profile.id} ambito={profile.id} />
     <PanelEquipo business={profile.id} />
     <TarjetaInstalacion />
     <Tarjeta>{accountControls}</Tarjeta>

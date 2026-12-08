@@ -60,6 +60,14 @@ try {
   await owner(shop + "/team", 204, "PUT", { email: addresses[1], role: "cashier" });
   await owner(shop + "/team", 204, "PUT", { email: addresses[2], role: "warehouse" });
   await owner(other + "/team", 204, "PUT", { email: addresses[1], role: "warehouse" });
+  const respaldo = "/purchases/" + purchase.entityId + "/supplier-files";
+  const factura = { contenido: Buffer.from("<facturaDePrueba/>").toString("base64") };
+  await owner(scope + respaldo + "/xml", 204, "PUT", factura);
+  assert.equal((await owner(scope + respaldo, 200))[0].formato, "xml");
+  await owner(other + "/commerce" + respaldo + "/xml", 404);
+  await cashier(scope + respaldo + "/xml", 403);
+  await warehouse(scope + respaldo, 403);
+  await warehouse(scope + respaldo + "/xml", 404, "PUT", factura);
   assert.equal((await owner(shop + "/team", 200)).length, 2);
   assert.equal((await cashier(shop, 200)).role, "cashier");
   assert.equal((await cashier(other, 200)).role, "warehouse");

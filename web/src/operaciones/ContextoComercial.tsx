@@ -14,7 +14,7 @@ import { efectoCorreccion, requiereConfirmarIdentidad } from "../seguridad/corre
 type Confirmation = { result: CommandResult; draft?: MarcaBorrador };
 type Approval = { record: SolicitudPendiente; resolve: () => void; reject: (error: Error) => void };
 type Workspace = {
-  path: string; scope: string; practice?: boolean; revision: number; ready: boolean; busy: boolean; pending?: SolicitudPendiente;
+  path: string; scope: string; businessId: string; practice?: boolean; revision: number; ready: boolean; busy: boolean; pending?: SolicitudPendiente;
   readOnly: boolean;
   staffRole?: string;
   confirmation?: Confirmation;
@@ -178,7 +178,7 @@ export function ProveedorComercial({ accountId, businessId, businessName, childr
     finally { setBusy(false); }
   }
 
-  return <Context.Provider value={{ path: ruta, scope, practice, revision, ready, busy: procesando, pending, confirmation, execute, showDocument, readOnly, staffRole }}>
+  return <Context.Provider value={{ path: ruta, scope, businessId, practice, revision, ready, busy: procesando, pending, confirmation, execute, showDocument, readOnly, staffRole }}>
     {obtenerAprobacion && <ConfirmarIdentidad key={obtenerAprobacion.record.command.operationId} title={obtenerAprobacion.record.command.kind === "configure-business" ? "Autorizar reglas del negocio" : "Autorizar corrección"}
       effect={efectoCorreccion(businessName, obtenerAprobacion.record.command)}
       request={{ id: obtenerAprobacion.record.command.operationId, purpose: "correction", businessId,

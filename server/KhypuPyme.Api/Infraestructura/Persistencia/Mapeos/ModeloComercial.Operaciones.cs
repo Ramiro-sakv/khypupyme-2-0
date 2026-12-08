@@ -1,4 +1,5 @@
 using KhypuPyme.Api.Businesses;
+using KhypuPyme.Api.Compras;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -57,6 +58,15 @@ internal static partial class ModeloComercial
 
     private static void ConfigurarFiadosYComprobantes(ModelBuilder model)
     {
+        var archivos = BusinessTable<ArchivoFacturaProveedor>(model, "supplier_invoice_files");
+        archivos.HasKey(x => new { x.BusinessId, x.CompraId, x.Formato });
+        archivos.Property(x => x.Formato).HasMaxLength(3);
+        archivos.HasOne<Entry>().WithMany().HasForeignKey(x => new { x.BusinessId, Id = x.CompraId });
+        archivos.ToTable(table => table.HasCheckConstraint("supplier_invoice_files_content",
+            """
+            "Formato" IN ('pdf','xml') AND octet_length("Contenido") BETWEEN 1 AND 2097152
+            """));
+
         var debts = BusinessTable<Receivable>(model, "receivables");
         debts.HasKey(x => new { x.BusinessId, x.SaleId });
         debts.HasOne<Entry>().WithMany().HasForeignKey(x => new { x.BusinessId, x.SaleId }).OnDelete(DeleteBehavior.NoAction);
