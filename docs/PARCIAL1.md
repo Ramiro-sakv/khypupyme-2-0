@@ -19,6 +19,6 @@ Esta comprobación cubre el recorrido de maderas en el entorno local. La eficien
 
 ## Comprobaciones de rubros adicionales
 
-En la misma base de prueba se ejecutaron los recorridos API **Test-Block7a.ps1** y **Test-Block7d.ps1**. En abarrotes, dos cajas de 24 menos cinco unidades dejaron 43 vendibles. La salida tomó el lote vendible de vencimiento más próximo y excluyó el lote vencido. En peluquería, se rechazaron las citas que se cruzaban y el segundo cobro de una cita ya cobrada. Los bloques también completaron los casos de bebidas, cosméticos, mascotas, limpieza, servicios profesionales, taller y artesanía.
+En la misma base de prueba se ejecutaron los recorridos API de los bloques **7a** y **7d**, disponibles con `./scripts/Test-Block4.ps1 -Block 7a` y `./scripts/Test-Block4.ps1 -Block 7d`. En abarrotes, dos cajas de 24 menos cinco unidades dejaron 43 vendibles. La salida tomó el lote vendible de vencimiento más próximo y excluyó el lote vencido. En peluquería, se rechazaron las citas que se cruzaban y el segundo cobro de una cita ya cobrada. Los bloques también completaron los casos de bebidas, cosméticos, mascotas, limpieza, servicios profesionales, taller y artesanía.
 
 Las comprobaciones dirigidas usan datos ficticios. Los resultados de estos dos bloques corresponden a la API. El recorrido de Sicomoro se ejecutó en Edge y puede regenerar el PDF y las capturas de evidencia en **artifacts/parcial1**.

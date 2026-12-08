@@ -126,10 +126,9 @@ Abre `KhypuPyme.slnx`. El código C# queda en `server/KhypuPyme.Api` y los compo
 | [scripts/tests](scripts/tests) | Pruebas por tema, recorridos del navegador y utilidades de prueba. |
 | [scripts/pilot](scripts/pilot) | Preparación de datos ficticios e instaladores para el piloto. |
 
-Los comandos habituales de PowerShell siguen disponibles directamente en `scripts`.
-[Test-Block4.ps1](scripts/Test-Block4.ps1) acepta los mismos identificadores de
-bloque. [scenarios.json](scripts/tests/scenarios.json) vincula esos identificadores
-con los archivos de cada tema.
+Los comandos de arranque, base de datos, instaladores y pruebas principales siguen disponibles directamente en `scripts`.
+Para elegir un recorrido, ejecuta `./scripts/Test-Block4.ps1 -Block 6` o cambia el identificador.
+[scenarios.json](scripts/tests/scenarios.json) indica qué prueba ejecuta cada identificador.
 
 ## Comprobar
 
