@@ -65,8 +65,12 @@ internal sealed class ConsultarComprobantes(KhypuPymeDbContext db)
             .Select(x => new ContainerMovementInfo(x.Name, x.Delivered, x.Returned, x.CustomerBalance, x.Available, x.Added)).ToArrayAsync(ct);
         var delivery = asiento.Kind == "sale" ? await EntregasMuebles.Query(db, id).SingleOrDefaultAsync(ct) : null;
         var work = asiento.Kind == "sale" ? await ConsultasTrabajo.CobrarAsync(db, id, ct) : null;
+        var numeroOrigen = asiento.SourceId is Guid origen && asiento.Kind is ("return" or "exchange")
+            ? await Entradas.Where(x => x.BusinessId == asiento.BusinessId && x.Id == origen)
+                .Select(x => x.Number).SingleOrDefaultAsync(ct)
+            : null;
         return new EntryDocument(asiento.Id, asiento.Number, asiento.Kind, asiento.Date, asiento.ExpiresOn, asiento.BusinessName,
             asiento.CustomerId, asiento.CustomerName, asiento.Method, asiento.Note, asiento.TotalMinor, asiento.DiscountMinor, asiento.CashDeltaMinor,
-            asiento.DebtDeltaMinor, asiento.SourceId, linked, lineas, asiento.TimberUnits, asiento.Practice, saldo, containers, delivery, work);
+            asiento.DebtDeltaMinor, asiento.SourceId, linked, lineas, asiento.TimberUnits, asiento.Practice, saldo, containers, delivery, work, numeroOrigen);
     }
 }

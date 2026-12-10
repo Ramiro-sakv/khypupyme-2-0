@@ -13,7 +13,7 @@ export class ErrorApi extends Error {
 }
 
 // Una petición web usa la sesión del navegador. En Android y Windows el cliente añade el token obtenido por el flujo nativo.
-async function read<T>(ruta: string, init?: RequestInit): Promise<T> {
+async function read<T>(ruta: string, init?: RequestInit, decodificar = (respuesta: Response) => respuesta.json() as Promise<T>): Promise<T> {
   const headers = new Headers(init?.headers);
   const nativeSession = esAplicacionNativa && ruta === auth + "/session";
   const emptySession = { email: null, accountId: null, googleConfigured: false, googleLinked: false, localMailbox: false };
@@ -45,12 +45,17 @@ async function read<T>(ruta: string, init?: RequestInit): Promise<T> {
     }[respuesta.status] ?? "No se pudo completar la solicitud. Vuelve a intentar."));
   }
   if (respuesta.status === 204) return undefined as T;
-  return await respuesta.json() as T;
+  return await decodificar(respuesta);
 }
 
 // Usa la lectura compartida para las rutas que consultan datos. El tipo T describe la respuesta que espera el código de esa pantalla.
 export function get<T>(ruta: string, signal?: AbortSignal): Promise<T> {
   return read<T>(ruta, { signal });
+}
+
+// Conserva los permisos y la sesión del cliente también al descargar un respaldo.
+export function descargarRecurso(ruta: string, signal?: AbortSignal): Promise<Blob> {
+  return read(ruta, { signal }, (respuesta) => respuesta.blob());
 }
 
 // Prepara las peticiones que modifican datos y adjunta el token de la sesión web.

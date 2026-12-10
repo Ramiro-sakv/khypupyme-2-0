@@ -2,6 +2,7 @@ using KhypuPyme.Api.Caja;
 using KhypuPyme.Api.Catalogo;
 using KhypuPyme.Api.Clientes;
 using KhypuPyme.Api.Comprobantes;
+using KhypuPyme.Api.Compras;
 using KhypuPyme.Api.Fiados;
 using KhypuPyme.Api.Informes;
 using KhypuPyme.Api.Inventario;
@@ -114,6 +115,7 @@ internal static class RutasComerciales
             .Produces<CommandResult[]>();
         if (!practice)
         {
+            reads.MapearLecturasFacturaProveedor();
             reads.MapGet("/export", ExportarRegistros.DescargarAsync);
             reads.MapGet("/audit", (int? page, KhypuPymeDbContext db, CancellationToken ct) =>
                 ConsultaPaginada.PaginarAsync(db.Set<CommerceAudit>().OrderByDescending(x => x.At).ThenBy(x => x.OperationId)
@@ -124,6 +126,7 @@ internal static class RutasComerciales
         var writes = group.MapGroup("").AddEndpointFilter<FiltroCsrf>();
         // Aquí llega la venta enviada desde el botón Confirmar.
         writes.MapPost("/commands", EjecutarAsync).Produces<CommandResult>();
+        if (!practice) writes.MapearEscriturasFacturaProveedor();
         writes.MapPost("/commands/{id:guid}/ack", AcusarReciboAsync);
     }
 

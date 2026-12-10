@@ -2288,6 +2288,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/businesses/{businessId}/commerce/purchases/{id}/supplier-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    businessId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FacturaProveedorInfo"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{businessId}/commerce/purchases/{id}/supplier-files/{formato}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    businessId: string;
+                    id: string;
+                    formato: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    businessId: string;
+                    id: string;
+                    formato: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FacturaProveedorEntrada"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/businesses/{businessId}/commerce/export": {
         parameters: {
             query?: never;
@@ -4627,6 +4727,7 @@ export interface components {
             containers: components["schemas"]["ContainerMovementInfo"][];
             delivery: null | components["schemas"]["DeliveryInfo"];
             work: null | components["schemas"]["WorkCharge"];
+            sourceNumber?: null | string;
         };
         EntryInfo: {
             /** Format: uuid */
@@ -4648,6 +4749,16 @@ export interface components {
         EquipmentProfile: {
             /** Format: int32 */
             warrantyMonths: number;
+        };
+        FacturaProveedorEntrada: {
+            contenido: null | string;
+        };
+        FacturaProveedorInfo: {
+            formato: string;
+            /** Format: int32 */
+            bytes: number;
+            /** Format: date-time */
+            registradoEn: string;
         };
         FurnitureDimensions: {
             /** Format: double */

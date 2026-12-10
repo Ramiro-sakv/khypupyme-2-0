@@ -89,7 +89,7 @@
 | Práctica y navegador | Aprobados avance con valores distintos, pausa, reanudación, regeneración de PDF y eliminación del espacio temporal. Edge a 360 px confirmó revisión, Escape, faltante en el carrito y movimiento de la guía con teclado y arrastre. |
 | Compatibilidad | Aprobado el recorrido de regresión del bloque 4. Migración aplicada a PostgreSQL de pruebas y desarrollo. |
 
-La comprobación de PostgreSQL usa `scripts/Test-Block5.ps1`. El recorrido de Edge se habilita indicando la ruta a `playwright-core` en `KHYPU_TEST_PLAYWRIGHT` y dejando Vite de prueba disponible en el puerto 5283. Las cuentas y negocios de prueba se crean y retiran únicamente en `khypupyme2_test`.
+La comprobación de PostgreSQL usa `scripts/Test-Block4.ps1 -Block 5`. El recorrido de Edge se habilita indicando la ruta a `playwright-core` en `KHYPU_TEST_PLAYWRIGHT` y dejando Vite de prueba disponible en el puerto 5283. Las cuentas y negocios de prueba se crean y retiran únicamente en `khypupyme2_test`.
 
 ## Bloque 6 · Tienda 24/7, Ropa y Electrodomésticos
 
@@ -111,7 +111,7 @@ La comprobación de PostgreSQL usa `scripts/Test-Block5.ps1`. El recorrido de Ed
 | Lint, tipos y compilación | Aprobados. Vite mantuvo el aviso sobre PDF y fuentes cargados bajo demanda. |
 | Compatibilidad | Aprobados los recorridos PostgreSQL de los bloques 4 y 5. Migración aplicada en las bases locales de prueba y desarrollo. |
 
-El bloque se verifica con `scripts/Test-Block6.ps1`. El recorrido de Edge usa la misma configuración opcional del bloque 5.
+El bloque se verifica con `scripts/Test-Block4.ps1 -Block 6`. El recorrido de Edge usa la misma configuración opcional del bloque 5.
 
 ## Bloque 7A · Abarrotes, Bebidas, Cosméticos y Mascotas
 
@@ -132,7 +132,7 @@ El bloque se verifica con `scripts/Test-Block6.ps1`. El recorrido de Edge usa la
 | Interfaz y cuenta local | Edge a 360 px completó los cuatro recorridos. El ingreso a la cuenta de prueba se confirmó desde la pantalla de inicio de sesión. |
 | Compatibilidad | Lint, TypeScript, compilaciones y regresiones de los bloques 4 a 6 aprobados. Migración aplicada en las bases de prueba y desarrollo. |
 
-La comprobación de PostgreSQL usa `scripts/Test-Block7a.ps1`. El recorrido de Edge usa la configuración opcional del bloque 5.
+La comprobación de PostgreSQL usa `scripts/Test-Block4.ps1 -Block 7a`. El recorrido de Edge usa la configuración opcional del bloque 5.
 
 ## Bloque 7B · Calzado, Electrónica, Ferretería, Repuestos y Librería
 
@@ -156,7 +156,7 @@ La comprobación de PostgreSQL usa `scripts/Test-Block7a.ps1`. El recorrido de E
 | Contratos anteriores | Las huellas almacenadas de los contratos de los bloques 6 y 7A coincidieron con las calculadas desde sus formatos originales. |
 | Verificación final | Lint, TypeScript y compilaciones web/C# aprobados. Pasaron las regresiones PostgreSQL de los bloques 4, 5, 6 y 7A. La migración se aplicó a pruebas y desarrollo. Vite conserva el aviso de tamaño del PDF y las fuentes cargados bajo demanda. |
 
-La verificación usa `scripts/Test-Block7b.ps1`. El recorrido de Edge utiliza la configuración opcional del bloque 5.
+La verificación usa `scripts/Test-Block4.ps1 -Block 7b`. El recorrido de Edge utiliza la configuración opcional del bloque 5.
 
 ## Bloque 7C · Muebles, Cerámicas y Cemento
 
@@ -174,7 +174,7 @@ La verificación usa `scripts/Test-Block7b.ps1`. El recorrido de Edge utiliza la
 | Interfaz | Edge a 360 px completó cotización, venta y entrega de muebles, revisó el cálculo y la selección en cerámicas y confirmó la apertura con descarga del PDF en cemento. Se comprobó el retorno al carrito con Escape. |
 | Compatibilidad | Aprobados lint, TypeScript, compilación web y .NET y regresiones PostgreSQL de los bloques 4, 5, 6, 7A y 7B. Migración aplicada a las bases locales de prueba y desarrollo. Vite mantiene el aviso de tamaño de los módulos de PDF cargados bajo demanda. |
 
-El bloque se comprueba con `scripts/Test-Block7c.ps1`. El recorrido de Edge usa la configuración opcional del bloque 5.
+El bloque se comprueba con `scripts/Test-Block4.ps1 -Block 7c`. El recorrido de Edge usa la configuración opcional del bloque 5.
 
 ## Bloque 7D · Peluquería, Limpieza, Profesionales, Taller y Artesanía
 
@@ -196,7 +196,7 @@ El bloque se comprueba con `scripts/Test-Block7c.ps1`. El recorrido de Edge usa 
 | 7C | **Muebles, Cerámicas y Cemento**. Entrega sin nueva salida, diez cajas para 12 m² con merma y traslado de 100 kg conservando valor. |
 | 7D | **Peluquería, Limpieza, Profesionales, Taller y Artesanía**. Se rechazaron cruces de citas y cobros duplicados, incluidos intentos simultáneos. La entrega posterior al cobro conservó el comprobante y el saldo de inventario. Se verificaron también presupuesto, constancia PDF y separación entre venta directa y encargo. |
 
-El bloque 7D se comprueba con `scripts/Test-Block7d.ps1`. El recorrido en Edge a 360 px usa la configuración opcional del bloque 5 y comprueba los cinco rubros, el borrador de venta vinculada tras recargar y la descarga de la constancia. La API también verificó los 21 identificadores únicos del selector. Pasaron lint, TypeScript y las compilaciones de React y .NET. La migración se aplicó a PostgreSQL local de pruebas y desarrollo. Vite conserva el aviso de tamaño de los módulos de PDF cargados bajo demanda.
+El bloque 7D se comprueba con `scripts/Test-Block4.ps1 -Block 7d`. El recorrido en Edge a 360 px usa la configuración opcional del bloque 5 y comprueba los cinco rubros, el borrador de venta vinculada tras recargar y la descarga de la constancia. La API también verificó los 21 identificadores únicos del selector. Pasaron lint, TypeScript y las compilaciones de React y .NET. La migración se aplicó a PostgreSQL local de pruebas y desarrollo. Vite conserva el aviso de tamaño de los módulos de PDF cargados bajo demanda.
 
 ## Bloque 8 · Planes y demostración de pago
 
@@ -218,7 +218,7 @@ El bloque 7D se comprueba con `scripts/Test-Block7d.ps1`. El recorrido en Edge a
 | Edge a 360 px | Pasaron la selección y revisión, la recuperación tras recargar, aprobación, rechazo, reembolso, prueba gratuita y descarga de JSON y PDF con acceso vencido. |
 | Compatibilidad | Pasaron lint, TypeScript, compilación web y .NET y las regresiones de cuentas y permisos del bloque 2 y del núcleo comercial de los bloques 4 a 7D. Se aplicó la migración en PostgreSQL local de pruebas y desarrollo. Vite mantiene el aviso de tamaño de los módulos de PDF cargados bajo demanda. |
 
-El recorrido aislado se ejecuta con `scripts/Test-Block8.ps1`.
+El recorrido aislado se ejecuta con `scripts/Test-Block4.ps1 -Block 8`.
 
 ## Bloque 9 · Seguridad, exportación y baja
 

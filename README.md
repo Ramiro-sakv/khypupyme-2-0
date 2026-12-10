@@ -79,7 +79,15 @@ El último negocio seleccionado se abre al volver a ingresar. El rubro queda fij
 
 Desde Inicio, abre caja para operar con efectivo, crea un producto en Catálogo y registra una compra
 para darle existencias. En Ventas, añade productos y abre **Revisar** para elegir cliente y forma de pago,
-verificar el total y confirmar. El historial permite abrir el comprobante no fiscal o descargar su PDF.
+verificar el total y confirmar. Desde la confirmación o el historial puedes abrir **Imprimir comprobante** o **Guardar PDF**.
+
+En **Configuración → Impresión de comprobantes** se guarda por negocio el formato de esta caja.
+La vista previa permite seleccionar rollo o A4 y añadir una copia para el negocio. Selecciona el mismo
+ancho de papel en la impresora. Un nuevo intento usa el mismo comprobante confirmado.
+
+En una compra confirmada, el titular puede adjuntar el PDF y el XML del proveedor, hasta 2 MB por archivo.
+Para habilitar este apartado en una instalación existente, aplica la migración y los permisos con
+`scripts/Update-Database.ps1` para el entorno que corresponda. La impresión de mostrador genera comprobantes no fiscales.
 
 Si una operación queda incierta, usa **Consultar estado**. La app conserva su solicitud original
 y permite reintentar cuando el servidor todavía no la registra.
@@ -118,10 +126,9 @@ Abre `KhypuPyme.slnx`. El código C# queda en `server/KhypuPyme.Api` y los compo
 | [scripts/tests](scripts/tests) | Pruebas por tema, recorridos del navegador y utilidades de prueba. |
 | [scripts/pilot](scripts/pilot) | Preparación de datos ficticios e instaladores para el piloto. |
 
-Los comandos habituales de PowerShell siguen disponibles directamente en `scripts`.
-[Test-Block4.ps1](scripts/Test-Block4.ps1) acepta los mismos identificadores de
-bloque. [scenarios.json](scripts/tests/scenarios.json) vincula esos identificadores
-con los archivos de cada tema.
+Los comandos de arranque, base de datos, instaladores y pruebas principales siguen disponibles directamente en `scripts`.
+Para elegir un recorrido, ejecuta `./scripts/Test-Block4.ps1 -Block 6` o cambia el identificador.
+[scenarios.json](scripts/tests/scenarios.json) indica qué prueba ejecuta cada identificador.
 
 ## Comprobar
 

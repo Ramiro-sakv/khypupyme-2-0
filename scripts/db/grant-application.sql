@@ -31,3 +31,4 @@ GRANT UPDATE ("AcknowledgedAt") ON khypupyme.commerce_receipts TO :"app_name";
 GRANT SELECT, INSERT ON khypupyme.pilot_key_ring TO :"app_name";
 GRANT SELECT, INSERT, UPDATE ON khypupyme.business_members TO :"app_name";
 GRANT SELECT, INSERT ON khypupyme.team_activity TO :"app_name";
+GRANT SELECT, INSERT ON khypupyme.supplier_invoice_files TO :"app_name";

@@ -23,6 +23,16 @@ export async function checkBrowser(cookies, businesses, password) {
       await page.goto(base + "/?vista=" + view);
     }
 
+    async function revisarTicket(...datos) {
+      await button("Imprimir comprobante").click();
+      const vista = page.getByRole("dialog", { name: "Vista previa de impresión" });
+      const texto = await vista.locator(".comprobante-impreso").innerText();
+      for (const dato of ["Comprobante no fiscal", ...datos])
+        assert.ok(texto.includes(dato), `El comprobante debe mostrar ${dato}. Texto: ${texto}`);
+      await vista.getByRole("button", { name: "Cerrar", exact: true }).click();
+      await vista.waitFor({ state: "hidden" });
+    }
+
     await open(businesses.store);
     await page.getByRole("heading", { name: "Tareas de hoy" }).waitFor();
     await button(/Lotes por vencer/).waitFor();
@@ -39,6 +49,14 @@ export async function checkBrowser(cookies, businesses, password) {
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
     await page.waitForFunction(() => /^(Carrito|Revisar )/.test(document.activeElement?.textContent?.trim() ?? ""));
+    await page.getByRole("textbox", { name: "Cantidad", exact: true }).fill("1");
+    await button(/^Revisar venta$/).click();
+    await dialog.getByLabel("Forma de pago").selectOption("qr");
+    await dialog.getByRole("checkbox").check();
+    const confirmar = dialog.getByRole("button", { name: "Confirmar venta" });
+    await confirmar.click();
+    await page.getByRole("heading", { name: "Venta confirmada" }).waitFor();
+    await revisarTicket("Soda", "5,00");
 
     await open(businesses.clothes);
     await page.getByRole("heading", { name: "Tallas, colores y cambios" }).waitFor();
@@ -58,6 +76,7 @@ export async function checkBrowser(cookies, businesses, password) {
     const identity = page.getByRole("dialog", { name: "Autorizar corrección" });
     await confirmIdentityByEmail(identity);
     await page.getByRole("heading", { name: "Cambio de prenda confirmado" }).waitFor();
+    await revisarTicket("Talla M", "Negro", "Operación de origen · VEN-", "10,00");
 
     await open(businesses.appliances);
     await page.getByRole("heading", { name: "Tareas de hoy" }).waitFor();
@@ -74,11 +93,12 @@ export async function checkBrowser(cookies, businesses, password) {
     await dialog.getByRole("checkbox").check();
     await dialog.getByRole("button", { name: "Confirmar venta" }).click();
     await page.getByRole("heading", { name: "Venta confirmada" }).waitFor();
+    await revisarTicket("Serie EQ-002", "Garantía declarada hasta");
     await button("Historial de la serie").click();
     await page.getByRole("heading", { name: "Serie EQ-002", exact: true }).waitFor();
     await page.getByText(/Garantía declarada hasta/).waitFor();
     assert.deepEqual(errors, []);
-    console.log("Edge a 360 px: lector y revisión, matriz y cambio, captura y venta por serie, historial y garantía.");
+    console.log("Edge a 360 px: lector, cambio y venta por serie, con sus comprobantes, historial y garantía.");
   } finally {
     await browser.close();
   }

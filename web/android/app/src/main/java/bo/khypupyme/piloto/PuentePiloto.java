@@ -104,12 +104,18 @@ public class PuentePiloto extends Plugin {
     }
 
     @PluginMethod
+    public void printReceipt(PluginCall llamada) {
+        ImpresionComprobante.abrir(getActivity(), llamada);
+    }
+
+    @PluginMethod
     public void saveFile(PluginCall llamada) {
         String nombre = llamada.getString("name", "");
-        if (!nombre.matches("[a-zA-Z0-9_-]+[.](pdf|json)")) { llamada.reject(ERROR_ARCHIVO); return; }
+        if (!nombre.matches("[a-zA-Z0-9_-]+[.](pdf|json|xml)")) { llamada.reject(ERROR_ARCHIVO); return; }
         Intent intencion = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intencion.addCategory(Intent.CATEGORY_OPENABLE);
-        intencion.setType(nombre.endsWith(".pdf") ? "application/pdf" : "application/json");
+        intencion.setType(nombre.endsWith(".pdf") ? "application/pdf" :
+            nombre.endsWith(".xml") ? "application/xml" : "application/json");
         intencion.putExtra(Intent.EXTRA_TITLE, nombre);
         startActivityForResult(llamada, intencion, "resultadoGuardado");
     }
