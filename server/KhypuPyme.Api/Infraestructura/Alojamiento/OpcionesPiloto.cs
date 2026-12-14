@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using System.Security.Cryptography.X509Certificates;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
@@ -15,17 +16,27 @@ internal sealed class OpcionesPiloto(IConfiguration config, IWebHostEnvironment 
 
     public bool Enabled { get; } = config.GetValue<bool>("Pilot:Enabled");
     public bool Native => environment.IsDevelopment() || Enabled;
+    public bool PublicRegistration => Enabled && config.GetValue<bool>("Pilot:PublicRegistration");
     public Uri Origin { get; } = LeerOrigen(config["Pilot:Origin"] ?? config["RENDER_EXTERNAL_URL"], config.GetValue<bool>("Pilot:Enabled"));
-    public bool Permite(string? email) => !Enabled || email is not null && emails.Contains(email);
+    public bool Permite(string? email) => !Enabled ||
+        !string.IsNullOrWhiteSpace(email) && (PublicRegistration || emails.Contains(email));
 
     // Carga el certificado que protege las claves del perfil y valida los ajustes indispensables antes de aceptar solicitudes.
     public X509Certificate2 CargarCertificado()
     {
         var remitente = config["Mail:From"];
-        if (emails.Count == 0 || string.IsNullOrWhiteSpace(config["Mail:Token"]) || string.IsNullOrWhiteSpace(remitente))
-            throw new InvalidOperationException("Configura los correos invitados y el remitente del piloto.");
-        if (string.Equals(remitente.Trim(), "onboarding@resend.dev", StringComparison.OrdinalIgnoreCase) && emails.Count != 1)
-            throw new InvalidOperationException("El remitente de prueba de Resend requiere un solo correo invitado, el titular de Resend.");
+        if (string.IsNullOrWhiteSpace(config["Mail:Token"]) || !MailAddress.TryCreate(remitente, out var direccion))
+            throw new InvalidOperationException("Configura la clave de envío y el remitente del piloto.");
+        if (PublicRegistration)
+        {
+            if (direccion.Host.Equals("resend.dev", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("El registro abierto requiere un remitente de un dominio propio verificado.");
+        }
+        else if (emails.Count == 0 ||
+            direccion.Host.Equals("resend.dev", StringComparison.OrdinalIgnoreCase) && emails.Count != 1)
+        {
+            throw new InvalidOperationException("Configura los correos invitados. El remitente de prueba admite solo el titular de Resend.");
+        }
         var cadena = config.GetConnectionString("KhypuPyme");
         ExigirBaseDatos(cadena, application: true);
         if (config.GetValue<bool>("Pilot:UsePrivateDatabase"))
@@ -71,7 +82,7 @@ internal sealed class InvitacionPiloto : IAuthorizationRequirement;
 
 internal sealed class AutorizarInvitacionPiloto(OpcionesPiloto pilot, UserManager<IdentityUser<Guid>> users) : AuthorizationHandler<InvitacionPiloto>
 {
-    // Si el perfil se activa, exige que la cuenta esté confirmada y que su correo figure entre los invitados.
+    // El piloto exige un correo confirmado y aplica la política de ingreso configurada.
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, InvitacionPiloto requirement)
     {
         if (!pilot.Enabled) { context.Succeed(requirement); return; }

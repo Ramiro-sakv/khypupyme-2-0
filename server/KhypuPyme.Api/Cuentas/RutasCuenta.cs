@@ -30,7 +30,9 @@ internal static class RutasCuenta
         // Las rutas sensibles con cookie verifican un token adicional para proteger la sesión del navegador.
         // El límite por IP reduce ráfagas de intentos sobre estas rutas.
         var writes = group.MapGroup("").AddEndpointFilter<FiltroCsrf>().RequireRateLimiting("auth");
-        writes.MapPost("/register/code", EnviarRegistroAsync);
+        var pedirCodigo = writes.MapPost("/register/code", EnviarRegistroAsync);
+        if (app.Services.GetRequiredService<OpcionesPiloto>().PublicRegistration)
+            pedirCodigo.RequireRateLimiting("registration-code");
         writes.MapPost("/register", RegistrarAsync);
         writes.MapPost("/login", IngresarAsync);
         writes.MapPost("/logout", async (SignInManager<IdentityUser<Guid>> signIn) =>

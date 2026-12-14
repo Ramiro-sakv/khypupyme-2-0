@@ -68,6 +68,12 @@ Usa el PFX `piloto-api.pfx` generado en la PC y conserva la copia y la contrase�
 - Cortar y restaurar solo el enlace privado del piloto. Si una respuesta fue incierta, buscar el resultado antes de reintentar con el mismo identificador. Confirmar que queda un único comprobante.
 - Exportar un respaldo de `khypupyme2_pilot` con `pg_dump -Fc` y restaurarlo en otra base de ensayo. Guardar capturas sin secretos. Cerrar el reenvío al terminar y suspender el servicio del piloto cuando no sea necesario.
 
+## Registro abierto en la laptop
+
+El registro por invitación sigue como opción predeterminada. El piloto puede aceptar cuentas nuevas con `Pilot__PublicRegistration=true`. Configura `Mail__From` con un remitente de un dominio verificado y `Mail__Token` con una clave de Resend con permiso de envío para ese dominio. Guarda estos valores en la configuración cifrada de la laptop.
+
+Para registrar una cuenta, la persona debe confirmar su correo con un código. El servidor limita las solicitudes por dirección IP y por correo. Cada cuenta conserva sus negocios y permisos propios.
+
 ## Clientes Android y Windows
 
 En la computadora que publica KhypuPyme, ejecuta `.\scripts\Build-Pilot.ps1` con Tailscale conectado. El script usa el nombre HTTPS de esa computadora. Si compilas en otro equipo, pasa la URL HTTPS del piloto con `-ApiOrigin`. Los paquetes se guardan en `artifacts/pilot`. Comprueba en cada dispositivo el regreso del navegador, el acceso y el PDF antes de distribuirlos.
