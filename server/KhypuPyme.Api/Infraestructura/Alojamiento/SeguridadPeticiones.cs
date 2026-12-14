@@ -25,7 +25,7 @@ internal static class SeguridadSolicitudes
                 var isDatabaseProbe = HttpMethods.IsGet(context.Request.Method) &&
                     context.Request.Path == "/api/v1/health/database";
                 if (!isDatabaseProbe && (!context.Request.IsHttps ||
-                    !string.Equals(context.Request.Host.Host, pilot.Origin.Host, StringComparison.OrdinalIgnoreCase)))
+                    !pilot.PermiteHost(context.Request.Host.Host)))
                 {
                     context.Response.StatusCode = StatusCodes.Status400BadRequest;
                     return;

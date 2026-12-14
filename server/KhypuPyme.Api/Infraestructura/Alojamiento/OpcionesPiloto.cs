@@ -18,8 +18,14 @@ internal sealed class OpcionesPiloto(IConfiguration config, IWebHostEnvironment 
     public bool Native => environment.IsDevelopment() || Enabled;
     public bool PublicRegistration => Enabled && config.GetValue<bool>("Pilot:PublicRegistration");
     public Uri Origin { get; } = LeerOrigen(config["Pilot:Origin"] ?? config["RENDER_EXTERNAL_URL"], config.GetValue<bool>("Pilot:Enabled"));
+    public Uri? AdditionalOrigin { get; } = config.GetValue<bool>("Pilot:Enabled") &&
+        config["Pilot:AdditionalOrigin"] is { Length: > 0 } secondary
+        ? LeerOrigen(secondary, enabled: true) : null;
     public bool Permite(string? email) => !Enabled ||
         !string.IsNullOrWhiteSpace(email) && (PublicRegistration || emails.Contains(email));
+
+    public bool PermiteHost(string host) => string.Equals(host, Origin.Host, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(host, AdditionalOrigin?.Host, StringComparison.OrdinalIgnoreCase);
 
     // Carga el certificado que protege las claves del perfil y valida los ajustes indispensables antes de aceptar solicitudes.
     public X509Certificate2 CargarCertificado()
@@ -67,7 +73,7 @@ internal sealed class OpcionesPiloto(IConfiguration config, IWebHostEnvironment 
                 : "Para migrar el piloto usa la conexión del propietario de la base.");
     }
 
-    // Valida el origen HTTPS para que el perfil tenga una sola dirección de referencia.
+    // Valida el origen principal y la dirección adicional del piloto.
     private static Uri LeerOrigen(string? value, bool enabled)
     {
         if (!enabled) return new Uri("https://localhost");

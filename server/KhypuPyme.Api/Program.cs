@@ -27,7 +27,11 @@ var migrate = args.Contains("--migrate-pilot", StringComparer.Ordinal);
 var builder = WebApplication.CreateBuilder(provisionClients || migrate ? [] : args);
 // Las opciones de ejecución reúnen el entorno y la configuración. El perfil de piloto aplica controles extra cuando está habilitado.
 var pilot = new OpcionesPiloto(builder.Configuration, builder.Environment);
-if (pilot.Enabled) builder.Configuration["AllowedHosts"] = pilot.Origin.Host + ";localhost;127.0.0.1";
+if (pilot.Enabled)
+{
+    var hosts = pilot.AdditionalOrigin is { } additional ? $"{pilot.Origin.Host};{additional.Host}" : pilot.Origin.Host;
+    builder.Configuration["AllowedHosts"] = hosts + ";localhost;127.0.0.1";
+}
 builder.Services.AddSingleton(pilot);
 // Registra la presentación común de los errores HTTP. SafeErrors controla qué detalles se pueden devolver al navegador.
 builder.Services.AddProblemDetails();
