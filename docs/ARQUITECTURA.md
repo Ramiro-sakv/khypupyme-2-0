@@ -8,7 +8,7 @@ KhypuPyme usa una interfaz React y TypeScript, una API ASP.NET Core en C# y Post
 | --- | --- | --- |
 | InvenTree | El sistema de inventario separa el backend, la API REST y la interfaz. Mantiene documentación de instalación y operación. | `server` y `web` tienen entradas y dependencias propias. React consume la API. Conservamos controles especializados de medidas, lotes, variantes y series dentro de los módulos de rubro. |
 | eShopOnWeb, ejemplo de Microsoft | Despliega ASP.NET como una aplicación y divide presentación, núcleo de negocio, infraestructura y pruebas en proyectos. | Separamos rutas, operaciones, consultas y persistencia por responsabilidad dentro del proyecto de la API. Algunas operaciones siguen usando EF Core directamente. Separar cálculos puros en bibliotecas tiene sentido cuando necesitan reutilizarse o probarse de forma independiente. |
-| Documentación de GitHub Actions y NuGet | Define trabajos automáticos para compilar, verificar dependencias y proteger la cadena de suministro. | El workflow de revisión usa permisos de solo lectura. Verifica las dependencias fijadas, OpenAPI, compilaciones, lint, tipos y secretos en Git. Las pruebas comerciales de PostgreSQL siguen un recorrido aislado en Windows. |
+| Documentación de GitHub Actions y NuGet | Define trabajos automáticos para compilar, verificar dependencias y proteger la cadena de suministro. | El workflow de revisión usa permisos de solo lectura. Verifica las dependencias fijadas, OpenAPI, compilaciones, lint, tipos y secretos en Git. |
 
 Fuentes [Arquitectura de InvenTree](https://docs.inventree.org/en/latest/develop/architecture/), [arquitectura de eShopOnWeb](https://github.com/dotnet-architecture/eShopOnWeb/wiki/Architecture), [uso seguro de GitHub Actions](https://docs.github.com/en/actions/reference/security/secure-use) y [auditoría de NuGet](https://learn.microsoft.com/en-us/nuget/concepts/auditing-packages).
 
@@ -31,7 +31,7 @@ Fuentes [Arquitectura de InvenTree](https://docs.inventree.org/en/latest/develop
 | Configurar acceso y titularidad | `Cuentas`, `Negocios`, `Equipo`, `Planes`, `Seguridad` | `cuentas`, `negocios`, `equipo`, `planes`, `seguridad` |
 | Arranque y servicios técnicos | `Program.cs`, `Infraestructura/Alojamiento` y `Infraestructura/Salud` | `main.tsx`, `Aplicacion.tsx`, `infraestructura` e `interfaz` |
 | Persistencia y contrato | `Infraestructura/Persistencia` reúne DbContext, mapeos y migraciones. | `api/schema.d.ts` se genera a partir de OpenAPI. |
-| Instalar o verificar | `scripts/dev`, `scripts/db`, `scripts/pilot`, `scripts/tests` y `.github/workflows` en la raíz. | `web/android` y `web/src-tauri` empaquetan React. |
+| Instalar o verificar | `scripts/dev`, `scripts/db`, `scripts/pilot` y `.github/workflows` en la raíz. | `web/android` y `web/src-tauri` empaquetan React. |
 
 ## Seguir una venta de Sicomoro
 
@@ -44,14 +44,14 @@ Fuentes [Arquitectura de InvenTree](https://docs.inventree.org/en/latest/develop
 
 Las rutas, propiedades JSON, valores como `sale` y `timber`, claves de IndexedDB, tablas y migraciones tienen consumidores existentes. Mantén esos nombres cuando traduzcas clases o variables. Las clases persistidas conservan su identidad para que EF Core reconozca el modelo histórico. Las entradas de PowerShell, variables de entorno y comandos nativos también tienen nombres utilizados fuera de sus archivos.
 
-Cuando sí cambie el contrato HTTP, compila .NET y regenera los tipos con `pnpm --dir web generate:api`. Cuando cambie el modelo, aplica la migración en una base aislada y verifica la restauración. Si cambian permisos, repite `Test-Block2.ps1`, `Test-Block4.ps1 -Block team` y `Test-Block9.ps1`.
+Cuando sí cambie el contrato HTTP, compila .NET y regenera los tipos con `pnpm --dir web generate:api`. Cuando cambie el modelo, aplica la migración en una base aislada y verifica la restauración.
 
 ## Respaldo local cifrado
 
 [Backup-Postgres.ps1](../scripts/Backup-Postgres.ps1) usa `pg_dump` y [age](https://github.com/FiloSottile/age#readme). El respaldo contiene el esquema `khypupyme` y sus datos. Para restaurar en otro equipo hay que configurar también los roles y credenciales del PostgreSQL de destino.
 
 1. En PowerShell 7.4 o posterior, con `age.exe` y `age-keygen.exe` instalados, crea una identidad privada terminada en `.agekey` fuera del proyecto con `age-keygen -o ruta-privada.agekey`.
-2. Obtén su clave pública con `age-keygen -y ruta-privada.agekey`. Ejecuta `./scripts/Backup-Postgres.ps1 -Recipient CLAVE_PUBLICA` desde el proyecto. Usa `-Database Test` para ensayar con la base de pruebas. `-Directory` permite usar otra carpeta para la copia cifrada.
+2. Obtén su clave pública con `age-keygen -y ruta-privada.agekey`. Ejecuta `./scripts/Backup-Postgres.ps1 -Recipient CLAVE_PUBLICA` desde el proyecto. `-Directory` permite usar otra carpeta para la copia cifrada.
 3. Conserva la identidad privada aparte del respaldo. Para verificar la recuperación, descifra con `age -d -i ruta-privada.agekey -o temporal.dump copia.pgdump.age` en una carpeta privada, y restaura `temporal.dump` en una base vacía y aislada con `pg_restore --host 127.0.0.1 --port PUERTO_AISLADO --username USUARIO_RESTAURACION --single-transaction --no-owner --no-acl --dbname khypupyme2_restore temporal.dump`. Luego retira el archivo temporal descifrado.
 4. Guarda también una copia del respaldo cifrado fuera del equipo. La identidad privada es necesaria para recuperar los datos si se pierde el equipo.
 
@@ -85,6 +85,6 @@ Se ejecutó `Test-Block4.ps1 -Block perf` en los dos commits con sus mismos dato
 | Informes | 17,38 ms | 15,58 ms | 19,54 → 17,31 ms | 6 |
 
 
-Para recorrer las pantallas en Edge, ejecuta `pnpm --dir web dev --mode test` antes de invocar `Test-Block4.ps1` con el bloque correspondiente y la variable `KHYPU_TEST_PLAYWRIGHT`. Vite sirve la web de pruebas en el puerto 5283 y pasa las peticiones a la API de pruebas del puerto 5183, que también genera los códigos en el buzón del recorrido. Para CA-01 y CA-02 usa `Test-Parcial1.ps1` con la web compilada.
+Los resultados históricos se mantienen como evidencia. Los scripts con los que se obtuvieron están en la [versión archivada del código](https://github.com/Ramiro-sakv/khypupyme-2-0/tree/29a72e19a8bdd8085d59bc411633d65da92dc3e3).
 
 La verificación funcional de los paquetes instalados requiere ejecutar un recorrido de extremo a extremo en cada plataforma. El APK de depuración y el instalador local se generaron para pruebas.

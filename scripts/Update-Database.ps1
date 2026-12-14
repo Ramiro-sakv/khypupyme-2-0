@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Development', 'Test', 'Both', 'Piloto')][string]$Database = 'Both',
+    [ValidateSet('Development', 'Piloto')][string]$Database = 'Development',
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
     [string]$CertificadoRaiz
 )

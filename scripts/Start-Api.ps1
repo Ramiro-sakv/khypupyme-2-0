@@ -1,9 +1,6 @@
 param(
-    [ValidateSet('Development', 'Test')][string]$Database = 'Development',
     [ValidateRange(1024, 65535)][int]$Port,
-    [switch]$IncludeWeb,
-    [string]$LanAddress,
-    [string]$CertificatePath
+    [switch]$IncludeWeb
 )
 
 # Conserva el comando de entrada documentado.

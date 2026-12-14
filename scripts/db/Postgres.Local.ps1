@@ -7,7 +7,7 @@ if ($PSVersionTable.PSEdition -eq 'Desktop') {
 $script:PostgresHost = '127.0.0.1'
 $script:PostgresPort = 5432
 $script:CredentialsPath = Join-Path $env:LOCALAPPDATA 'KhypuPyme2.0\postgres-local.json'
-$script:LocalDatabases = @('khypupyme2_dev', 'khypupyme2_test')
+$script:LocalDatabases = @('khypupyme2_dev')
 
 function Get-PostgresTool([string]$Name) {
     $instalado = Join-Path $env:ProgramFiles "PostgreSQL\18\bin\$Name.exe"

@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Development', 'Test', 'Both', 'Piloto')][string]$Database = 'Both',
+    [ValidateSet('Development', 'Piloto')][string]$Database = 'Development',
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
     [string]$CertificadoRaiz
 )
@@ -17,12 +17,7 @@ if ($piloto) {
     $script:LocalDatabases = @('khypupyme2_pilot')
     $script:CredentialsPath = Join-Path (Split-Path -Parent $script:CredentialsPath) 'postgres-pilot.json'
 }
-$basesDeDatos = switch ($Database) {
-    'Development' { 'khypupyme2_dev' }
-    'Test' { 'khypupyme2_test' }
-    'Both' { $script:LocalDatabases }
-    'Piloto' { $script:LocalDatabases }
-}
+$basesDeDatos = $script:LocalDatabases
 
 $conexionAnterior = $env:ConnectionStrings__KhypuPyme
 Push-Location -LiteralPath $raiz

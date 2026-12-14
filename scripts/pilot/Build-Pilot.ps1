@@ -1,10 +1,19 @@
 param(
     [ValidateSet('All', 'Android', 'Windows')][string]$Platform = 'All',
-    [uri]$ApiOrigin = 'https://khypupyme2-piloto.onrender.com',
+    [uri]$ApiOrigin,
     [string]$OutputDirectory
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $ApiOrigin) {
+    $tailscale = Get-Command tailscale -ErrorAction SilentlyContinue
+    if (-not $tailscale) { throw 'Indica la URL HTTPS del piloto con -ApiOrigin.' }
+    $estado = & $tailscale.Source status --json | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0 -or $estado.BackendState -ne 'Running' -or -not $estado.Self.DNSName) {
+        throw 'Tailscale no está conectado. Indica la URL HTTPS del piloto con -ApiOrigin.'
+    }
+    $ApiOrigin = 'https://' + $estado.Self.DNSName.TrimEnd('.')
+}
 if (-not $ApiOrigin.IsAbsoluteUri -or $ApiOrigin.Scheme -ne 'https' -or $ApiOrigin.UserInfo -or
     $ApiOrigin.PathAndQuery -ne '/' -or $ApiOrigin.Fragment) {
     throw 'ApiOrigin debe ser un origen HTTPS, sin ruta, credenciales ni parámetros.'
@@ -43,7 +52,7 @@ try {
         $archivoDeAjustes = Join-Path ([IO.Path]::GetTempPath()) ('khypupyme-tauri-' + [Guid]::NewGuid().ToString('N') + '.json')
         try {
             $ajustesTauri = Get-Content (Join-Path $interfazWeb 'src-tauri/tauri.conf.json') -Raw | ConvertFrom-Json
-            $csp = $ajustesTauri.app.security.csp.Replace('https://khypupyme2-piloto.onrender.com', $origen)
+            $csp = $ajustesTauri.app.security.csp.Replace('connect-src ', "connect-src $origen ")
             $configuracion = @{ app = @{ security = @{ csp = $csp } } }
             if ($ApiOrigin.IsLoopback) { $configuracion.identifier = $ajustesTauri.identifier + '.qa' }
             $configuracion | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $archivoDeAjustes -Encoding utf8

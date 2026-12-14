@@ -68,17 +68,6 @@ Usa el PFX `piloto-api.pfx` generado en la PC y conserva la copia y la contrase�
 - Cortar y restaurar solo el enlace privado del piloto. Si una respuesta fue incierta, buscar el resultado antes de reintentar con el mismo identificador. Confirmar que queda un único comprobante.
 - Exportar un respaldo de `khypupyme2_pilot` con `pg_dump -Fc` y restaurarlo en otra base de ensayo. Guardar capturas sin secretos. Cerrar el reenvío al terminar y suspender el servicio del piloto cuando no sea necesario.
 
-## Pruebas sin cuentas externas
-
-El perfil se comprueba en Windows con una instancia desechable de PostgreSQL que usa TLS y un rol limitado. La prueba valida la web, el filtro de invitados y las claves de sesión después de reiniciar. Render se comprueba por separado.
-
-```powershell
-$salida = Join-Path $PWD 'artifacts/pilot-web-check'
-dotnet publish server/KhypuPyme.Api -c Release -o $salida
-pnpm --dir web exec vite build --outDir (Join-Path $salida 'wwwroot')
-.\scripts\pilot\Test-PilotProfile.ps1 -PublishedWebDirectory $salida
-```
-
 ## Clientes Android y Windows
 
-Con la URL real ya verificada, ejecuta `.\scripts\Build-Pilot.ps1 -ApiOrigin https://khypupyme2-piloto.onrender.com`. Los paquetes se guardan en `artifacts/pilot`. Comprueba en cada dispositivo el regreso del navegador, el acceso y el PDF antes de distribuirlos.
+En la computadora que publica KhypuPyme, ejecuta `.\scripts\Build-Pilot.ps1` con Tailscale conectado. El script usa el nombre HTTPS de esa computadora. Si compilas en otro equipo, pasa la URL HTTPS del piloto con `-ApiOrigin`. Los paquetes se guardan en `artifacts/pilot`. Comprueba en cada dispositivo el regreso del navegador, el acceso y el PDF antes de distribuirlos.

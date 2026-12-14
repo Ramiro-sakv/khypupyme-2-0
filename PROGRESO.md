@@ -1,5 +1,7 @@
 # Avance de KhypuPyme 2.0
 
+Los resultados históricos se mantienen como evidencia. Los scripts con los que se obtuvieron están en la [versión archivada del código](https://github.com/Ramiro-sakv/khypupyme-2-0/tree/29a72e19a8bdd8085d59bc411633d65da92dc3e3).
+
 ## Bloque 1 · Cimientos
 
 - Proyecto nuevo en `feat/khypupyme-2-0`, con historial iniciado en esta rama. Referencia funcional anterior en `chore/entrega-docente` (`5147dfd`).

@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { activateBusiness } from "../tests/fixtures/billing.mjs";
 
 const origen = "http://127.0.0.1:5182";
 const rutaAcceso = "/api/v1/auth";
@@ -10,6 +9,13 @@ const correo = process.env.KHYPU_DEMO_EMAIL;
 const contrasena = process.env.KHYPU_DEMO_PASSWORD;
 const buzon = join(process.env.LOCALAPPDATA, "KhypuPyme2.0", "mailbox");
 const cookiesSesion = new Map();
+
+async function activarPlanDeEjemplo(rutaNegocio) {
+  const intento = await solicitar(rutaNegocio + "/plan/attempts", 200, "POST",
+    { id: randomUUID(), planId: "30-days", cardId: "demo-visa" });
+  const resultado = await solicitar(rutaNegocio + "/plan/attempts/" + intento.id, 200, "POST", { action: "confirm" });
+  if (resultado.state !== "approved") throw new Error("No se pudo activar el plan de demostración.");
+}
 
 if (!correo || !/^recorridos-[a-z0-9]+@khypupyme\.test$/.test(correo) || !contrasena || contrasena.length < 12) {
   throw new Error("Usa una cuenta nueva recorridos-…@khypupyme.test y una contraseña local de al menos doce caracteres.");
@@ -186,7 +192,7 @@ for (const [industry, example] of Object.entries(ejemplos)) {
   const id = randomUUID();
   const name = "Demo · " + industries.find((producto) => producto.id === industry).name;
   await solicitar(rutaNegocios, 200, "POST", { id, industry, name });
-  await activateBusiness(solicitar, rutaNegocios + "/" + id);
+  await activarPlanDeEjemplo(rutaNegocios + "/" + id);
   await example(operaciones(id));
   console.log(industry + " preparado");
 }

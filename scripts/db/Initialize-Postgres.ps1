@@ -78,5 +78,5 @@ try {
 }
 finally {
     $secretoAdministrador.Dispose()
-    Remove-Variable adminPassword
+    Remove-Variable contrasenaAdministrador
 }

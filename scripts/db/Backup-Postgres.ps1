@@ -5,9 +5,6 @@ param(
     [ValidatePattern('^age1[0-9a-z]+$')]
     [string]$Recipient,
 
-    [ValidateSet('Development', 'Test')]
-    [string]$Database = 'Development',
-
     [string]$Directory = (Join-Path $env:LOCALAPPDATA 'KhypuPyme2.0\backups')
 )
 
@@ -16,7 +13,7 @@ $ErrorActionPreference = 'Stop'
 
 $age = Get-Command age.exe -CommandType Application -ErrorAction SilentlyContinue
 if (-not $age) { throw 'Instala age y agrega age.exe al listado de programas disponibles.' }
-$destino = if ($Database -eq 'Test') { 'khypupyme2_test' } else { 'khypupyme2_dev' }
+$destino = 'khypupyme2_dev'
 $role = $destino + '_owner'
 $carpeta = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Directory))
 $name = $destino + '-' + [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss') + '-' + [Guid]::NewGuid().ToString('N')

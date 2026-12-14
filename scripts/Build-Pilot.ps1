@@ -1,6 +1,6 @@
 param(
     [ValidateSet('All', 'Android', 'Windows')][string]$Platform = 'All',
-    [uri]$ApiOrigin = 'https://khypupyme2-piloto.onrender.com',
+    [uri]$ApiOrigin,
     [string]$OutputDirectory
 )
 

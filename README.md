@@ -43,8 +43,8 @@ pnpm --dir web install --frozen-lockfile
 ```
 
 En la preparación, escribe la contraseña de PostgreSQL en la terminal si se solicita.
-El script crea `khypupyme2_dev` y `khypupyme2_test`, con un rol de migración y otro
-de aplicación para cada una. Genera sus credenciales y las cifra para tu usuario
+El script crea `khypupyme2_dev`, con un rol de migración y otro
+de aplicación. Genera sus credenciales y las cifra para tu usuario
 de Windows en `%LOCALAPPDATA%\KhypuPyme2.0\postgres-local.json`.
 
 ## Arrancar
@@ -62,8 +62,7 @@ pnpm --dir web dev
 ```
 
 Abre [KhypuPyme 2.0](http://127.0.0.1:5282/). La API de desarrollo usa
-`127.0.0.1:5182`. Para arrancar con la base de pruebas y el puerto 5183,
-ejecuta `.\scripts\Start-Api.ps1 -Database Test`.
+`127.0.0.1:5182` y se conecta a `khypupyme2_dev`.
 
 ## Ingreso y negocios
 
@@ -123,12 +122,9 @@ Abre `KhypuPyme.slnx`. El código C# queda en `server/KhypuPyme.Api` y los compo
 | --- | --- |
 | [scripts/dev](scripts/dev) | Arranque de la API y de la web compilada en Windows. |
 | [scripts/db](scripts/db) | Bases locales, versiones del esquema, permisos y respaldos. |
-| [scripts/tests](scripts/tests) | Pruebas por tema, recorridos del navegador y utilidades de prueba. |
 | [scripts/pilot](scripts/pilot) | Preparación de datos ficticios e instaladores para el piloto. |
 
-Los comandos de arranque, base de datos, instaladores y pruebas principales siguen disponibles directamente en `scripts`.
-Para elegir un recorrido, ejecuta `./scripts/Test-Block4.ps1 -Block 6` o cambia el identificador.
-[scenarios.json](scripts/tests/scenarios.json) indica qué prueba ejecuta cada identificador.
+Los comandos de arranque, base de datos e instaladores están disponibles directamente en `scripts`.
 
 ## Comprobar
 
@@ -146,21 +142,6 @@ pnpm --dir web generate:api
 pnpm --dir web lint
 pnpm --dir web typecheck
 pnpm --dir web build
-```
-
-El recorrido de cuentas y negocios usa PostgreSQL real en la base de pruebas y un buzón temporal.
-El puerto 5183 debe estar libre.
-
-```powershell
-.\scripts\Update-Database.ps1 -Database Test
-.\scripts\Test-Block2.ps1
-```
-
-Para verificar el núcleo comercial en la base de pruebas, con el puerto 5183 libre:
-
-```powershell
-.\scripts\Update-Database.ps1 -Database Test -Configuration Release
-.\scripts\Test-Block4.ps1
 ```
 
 Alcance y referencia en [PLAN.md](PLAN.md). Resultados en [PROGRESO.md](PROGRESO.md).
@@ -189,16 +170,4 @@ Abre [KhypuPyme 2.0 en el puerto 5284](http://127.0.0.1:5284/). Si quieres compr
 4. En Ventas, elige Tabla seca y **Elegir medida disponible**. Selecciona la medida y cambia la cantidad a **2**. Revisa y confirma **Bs 200** en efectivo. Recarga, abre el historial de ventas y descarga el PDF de esa venta. Comprueba **8 piezas** en Almacén y **Bs 700** en Caja.
 5. Abre otra venta para la misma medida y solicita **9**. Verifica **Pedido 9 · Disponible 8 · Faltan 1** y abre **Revisar venta**. La confirmación debe quedar deshabilitada. Al volver a consultar Almacén, Caja e historial deben quedar ocho piezas, Bs 700 y una sola venta.
 
-### Repetir la comprobación dirigida
-
-Con Microsoft Edge instalado, la compilación web y .NET en Release completadas y el puerto 5183 libre, ejecuta:
-
-```powershell
-.\scripts\Update-Database.ps1 -Database Test -Configuration Release
-$parcialTools = Join-Path $env:TEMP 'khypupyme-parcial1-tools'
-npm install --prefix $parcialTools --no-save --no-package-lock --ignore-scripts playwright-core@1.62.1
-$env:KHYPU_TEST_PLAYWRIGHT = Join-Path $parcialTools 'node_modules/playwright-core/index.mjs'
-.\scripts\Test-Parcial1.ps1
-```
-
-El script registra una cuenta temporal, carga únicamente la ficha del ejemplo, abre Caja y registra la compra y la venta desde Edge. Verifica los saldos contra PostgreSQL, guarda el PDF desde el historial y exige un rechazo HTTP 409 al pedir más stock del disponible. Usa únicamente la base **khypupyme2_test** y retira la cuenta ficticia al final. Guarda el comprobante y el resultado en **artifacts/parcial1**.
+Para consultar cómo se ejecutó la comprobación automatizada del parcial, revisa la [versión archivada del procedimiento](https://github.com/Ramiro-sakv/khypupyme-2-0/blob/29a72e19a8bdd8085d59bc411633d65da92dc3e3/README.md#repetir-la-comprobaci%C3%B3n-dirigida).

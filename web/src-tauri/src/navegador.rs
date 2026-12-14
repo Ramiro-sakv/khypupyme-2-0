@@ -8,10 +8,6 @@ use tauri::State;
 use url::Url;
 
 const URL_RETORNO: &str = "http://127.0.0.1:43823";
-const ORIGEN: &str = match option_env!("KHYPU_NATIVE_ORIGIN") {
-    Some(value) => value,
-    None => "https://khypupyme2-piloto.onrender.com",
-};
 
 #[derive(Default)]
 pub struct RetornoIngreso(Arc<Mutex<Option<String>>>);
@@ -19,7 +15,8 @@ pub struct RetornoIngreso(Arc<Mutex<Option<String>>>);
 #[tauri::command]
 pub fn native_start(url: String, callback: State<RetornoIngreso>) -> Result<(), String> {
     let destino = Url::parse(&url).map_err(|_| "Destino inválido.")?;
-    if destino.origin().ascii_serialization() != ORIGEN
+    let origen = option_env!("KHYPU_NATIVE_ORIGIN").ok_or("Falta configurar la URL del piloto.")?;
+    if destino.origin().ascii_serialization() != origen
         || destino.path() != "/connect/authorize"
         || destino.fragment().is_some()
         || !destino.username().is_empty()

@@ -1,5 +1,7 @@
 # Verificación del primer parcial
 
+Los resultados históricos se mantienen como evidencia. Los scripts con los que se obtuvieron están en la [versión archivada del código](https://github.com/Ramiro-sakv/khypupyme-2-0/tree/29a72e19a8bdd8085d59bc411633d65da92dc3e3).
+
 El recorrido usa Sicomoro como ejemplo de **KhypuPyme 2.0**, un sistema de control operativo para micro y pequeños negocios bolivianos. La misma aplicación comparte Caja, ventas, historial y comprobantes, y adapta la captura a cada rubro. El estudio [Operación por rubro](OPERACION-POR-RUBRO.md) describe otros flujos y preguntas para probarlos con comerciantes.
 
 ## Resultado del 20 de noviembre de 2026
