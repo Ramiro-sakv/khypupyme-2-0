@@ -1,43 +1,50 @@
 # KhypuPyme 2.0
 
-Una aplicación de control operativo para micro y pequeños negocios bolivianos. Cada espacio registra sus propias ventas, existencias, Caja y comprobantes. El rubro determina cómo se capturan los productos o servicios y cómo se comprueba su disponibilidad.
+[Entrar al piloto web](https://app.khypupyme.app/) · [Instalar en Windows](#instalación-en-windows) · [Probar una venta](#recorrido-de-abarrotes) · [Ver comprobaciones](https://github.com/Ramiro-sakv/khypupyme-2-0/actions/workflows/check.yml)
 
-| Caso | Recorrido de ejemplo |
-|---|---|
-| Maderas y barraca | Comprar y vender por largo, espesor y ancho, con precio por pie tablar. Confirmar que el faltante de una medida detiene la venta. |
-| Abarrotes y minimercado | Recibir cajas, vender unidades y usar primero el lote vendible que vence antes. |
-| Peluquería y belleza | Reservar una atención, resolver cruces de horario y cobrar la cita una sola vez. |
+KhypuPyme reúne inventario, compras, ventas, Caja y comprobantes para micro y pequeños negocios bolivianos. Cada negocio mantiene sus propios registros. Una venta confirmada actualiza las existencias, el historial y, cuando se cobra en efectivo, la Caja. Los importes se muestran en bolivianos y las fechas comerciales usan la hora de Bolivia.
 
-Esta versión permite ejecutar una demostración local con datos ficticios. Usa ASP.NET Core sobre .NET 10, React con TypeScript y PostgreSQL 18.
+| Rubro | Qué cambia al trabajar |
+| --- | --- |
+| Abarrotes y minimercados | Compra por caja, venta por unidad y salida del lote vendible que vence primero. |
+| Maderas y barracas | Saldos por medida y tarifas por pie tablar según el largo. |
+| Ropa y calzado | Variantes de modelo, talla y color. |
+| Electrónica | Seguimiento por serie y control de unidades en inspección. |
+| Peluquería y belleza | Agenda, control de cruces horarios y cobro de la atención. |
 
-**Para la defensa:** [Abrir la demostración](#abrir-la-demostración-en-una-instalación-local) · [Repetir los casos](#cargar-datos-ficticios-y-repetir-los-casos) · [Ver los resultados](docs/PARCIAL1.md)
+## Qué versión abrir
 
-## Organización del código
+| Entorno | Acceso y finalidad |
+| --- | --- |
+| Piloto público | [app.khypupyme.app](https://app.khypupyme.app/). Cloudflare Tunnel conecta el dominio con la API de la laptop. PostgreSQL también está en ese equipo. La disponibilidad depende de la laptop, su conexión y el túnel. |
+| Desarrollo local | [127.0.0.1:5284](http://127.0.0.1:5284/) tras seguir la instalación. Usa la base local `khypupyme2_dev` y un buzón de desarrollo independiente del piloto. |
+| Evaluación final | [Código evaluado · 17176ab](https://github.com/Ramiro-sakv/khypupyme-2-0/tree/17176ab60853b2284c3179805ccb301e7cb355d6). Los resultados del expediente corresponden a este corte. |
 
-| Carpeta | Responsabilidad |
-|---|---|
-| [web/src](web/src) | Selector de negocios, pantallas, carrito, consulta de disponibilidad y regeneración de PDF. |
-| [server/KhypuPyme.Api](server/KhypuPyme.Api) | Identidad, acceso por negocio, reglas de cada operación y API. |
-| [Migraciones PostgreSQL](server/KhypuPyme.Api/Infraestructura/Persistencia/Migrations) | Esquema relacional, migraciones y políticas de acceso a filas. |
-| [scripts](scripts) | Preparación de PostgreSQL, arranque local y verificaciones con cuentas ficticias. |
+### Cambios posteriores a la evaluación
 
-La evolución funcional está en [PROGRESO.md](PROGRESO.md) y el estudio de los flujos en [Operación por rubro](docs/OPERACION-POR-RUBRO.md). El contexto de la primera versión se conserva en el [repositorio anterior](https://github.com/Ramiro-sakv/khypupyme-app/tree/5147dfd).
-Para los instaladores privados y la conexión de Render con PostgreSQL en la PC, consulta [PILOTO.md](PILOTO.md).
+La [actualización 4134f09](https://github.com/Ramiro-sakv/khypupyme-2-0/commit/4134f09423b930bb6580459d0bb0008a74575691) incorporó tres mejoras en `main`:
 
+- **Informes** avisa antes de consultar si las fechas están invertidas o se superan 366 días contando ambos extremos.
+- **Mis negocios** permite reintentar una carga fallida conservando la búsqueda y la página.
+- **Ayuda rápida** permite buscar respuestas sobre Caja, inventario, comprobantes y otras tareas frecuentes.
 
-Consulta [Arquitectura y mantenimiento](docs/ARQUITECTURA.md) para comparar la
-estructura con otros proyectos, ubicar cambios por carpeta y preparar un respaldo cifrado.
+Actualizar GitHub y desplegar el piloto son pasos independientes. Para revisar estos cambios con certeza, compila la rama `main` localmente.
 
-## Preparación en Windows
+## Instalación en Windows
 
-Requiere el SDK .NET 10.0.403, Node.js 24, pnpm 11.25.0 y PostgreSQL 18
-con las herramientas de línea de comandos. El servidor local se conecta a
-`127.0.0.1:5432`. Desde la raíz del proyecto, ejecuta en PowerShell:
+Usa el SDK .NET 10.0.403, Node.js 24 desde 24.12.0, pnpm 11.25.0 y PostgreSQL 18 con herramientas de línea de comandos. Comprueba que PostgreSQL esté iniciado en `127.0.0.1:5432`. Si ya tienes el repositorio, abre PowerShell en su raíz y omite la clonación.
+
+```powershell
+git clone https://github.com/Ramiro-sakv/khypupyme-2-0.git
+Set-Location khypupyme-2-0
+```
+
+### Primera instalación
 
 ```powershell
 dotnet tool restore
 dotnet restore KhypuPyme.slnx --locked-mode
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Initialize-Postgres.ps1
+.\scripts\Initialize-Postgres.ps1
 .\scripts\Update-Database.ps1
 pnpm --dir web install --frozen-lockfile
 ```
@@ -47,22 +54,21 @@ El script crea `khypupyme2_dev`, con un rol de migración y otro
 de aplicación. Genera sus credenciales y las cifra para tu usuario
 de Windows en `%LOCALAPPDATA%\KhypuPyme2.0\postgres-local.json`.
 
-## Arrancar
-
-Abre dos terminales en la raíz:
+### Compilar e iniciar en una terminal
 
 ```powershell
-# Terminal 1
-.\scripts\Start-Api.ps1
+dotnet build KhypuPyme.slnx -c Release --no-restore
+pnpm --dir web build
+.\scripts\Start-Api.ps1 -Port 5284 -IncludeWeb
 ```
 
-```powershell
-# Terminal 2
-pnpm --dir web dev
-```
+Abre [la aplicación](http://127.0.0.1:5284/). En los siguientes arranques basta la última línea si ya compilaste esa versión. Mantén la terminal abierta y usa Ctrl+C para detener la API. Tras actualizar el código, restaura las dependencias y vuelve a compilar. Si hay migraciones nuevas, respalda la base antes de ejecutar `.\scripts\Update-Database.ps1`.
 
-Abre [KhypuPyme 2.0](http://127.0.0.1:5282/). La API de desarrollo usa
-`127.0.0.1:5182` y se conecta a `khypupyme2_dev`.
+Comprueba [la API](http://127.0.0.1:5284/api/v1/health/api) y [la conexión a PostgreSQL](http://127.0.0.1:5284/api/v1/health/database). Ambas deben devolver `available`. Si solo responde la primera, revisa el servicio PostgreSQL, las credenciales locales y las migraciones.
+
+### Desarrollo con recarga de la interfaz
+
+Como alternativa, ejecuta `.\scripts\Start-Api.ps1` en una terminal y `pnpm --dir web dev` en otra. Abre [Vite en el puerto 5282](http://127.0.0.1:5282/). Vite reenvía las solicitudes a la API en el puerto 5182 por defecto. Si configuraste `KHYPU_DEV_API_PORT` en `web/.env.development.local`, usa ese puerto para consultar la API.
 
 ## Ingreso y negocios
 
@@ -73,6 +79,22 @@ El código tiene diez minutos de vigencia y la contraseña requiere al menos doc
 
 Después de ingresar, **Mis negocios** permite buscar, paginar y crear un negocio en tres pasos.
 El último negocio seleccionado se abre al volver a ingresar. El rubro queda fijo desde el alta.
+
+En el piloto, Resend gestiona los envíos de códigos a las direcciones admitidas. Mantén las claves de correo y las credenciales de PostgreSQL fuera del repositorio.
+
+## Recorrido de abarrotes
+
+Usa una cuenta de práctica local y una tienda de abarrotes nueva. Crea **Galletas de avena** con saldo cero, precio de venta de Bs 8 por unidad, cajas de 24 y control de lotes. Usa efectivo en todos los pasos.
+
+| Paso | Operación | Resultado esperado |
+| --- | --- | --- |
+| 1 | Abrir Caja con Bs 1.000. | 0 unidades y Bs 1.000. |
+| 2 | Comprar dos cajas a Bs 120 cada una. Usar una línea por lote, con vencimientos dentro de 6 y 28 días. | 48 unidades y Bs 760. |
+| 3 | Vender cinco unidades a Bs 8. | Una venta por Bs 40, salida del primer lote, 43 unidades y Bs 800. |
+| 4 | Registrar Bs 12 de limpieza y recargar. | 43 unidades, Bs 788 en Caja y una venta en Historial. |
+| 5 | Pedir 44 unidades del mismo producto. | Falta una. La confirmación queda bloqueada y los saldos se conservan. |
+
+**Caja y resultado estimado.** El efectivo esperado es Bs 788. Cada unidad costó Bs 5. Al descontar de la venta los Bs 25 de costo de las cinco unidades y los Bs 12 de gasto, el resultado estimado es Bs 3.
 
 ## Núcleo comercial
 
@@ -95,7 +117,7 @@ y permite reintentar cuando el servidor todavía no la registra.
 
 **Continuar con Google** se habilita cuando el servidor recibe `Google__ClientId` y
 `Google__ClientSecret`. Para probar desde la web local, registra
-`http://127.0.0.1:5282/signin-google` como URL de retorno en el cliente OAuth de Google.
+`http://127.0.0.1:5282/signin-google` como URL de retorno si usas Vite. Para el arranque integrado usa el mismo origen de la web con la ruta `/signin-google`.
 Una cuenta existente con el mismo correo debe ingresar y usar **Vincular Google**.
 
 La actualización local de la base registra `khypupyme-windows` y `khypupyme-android`.
@@ -105,7 +127,7 @@ de su plataforma y puede revocarlo en `/connect/revoke`. Windows usa
 `http://127.0.0.1:43823/callback`. El retorno Android de desarrollo es
 `bo.khypupyme.app:/oauth/callback`, configurable con `NativeAuth__AndroidRedirectUri`.
 Los tokens de este flujo local usan claves efímeras y requieren un nuevo ingreso tras reiniciar la API.
-El piloto alojado requerirá claves persistentes y verificar el retorno y el almacenamiento en cada instalador.
+En instalaciones alojadas se deben verificar las claves persistentes, el retorno y el almacenamiento protegido de cada cliente.
 
 ## Leer el código en Visual Studio
 
@@ -131,7 +153,7 @@ Los comandos de arranque, base de datos e instaladores están disponibles direct
 - `GET /api/v1/health/api` verifica que la API responde.
 - `GET /api/v1/health/database` verifica el acceso a PostgreSQL y al esquema migrado.
 - `GET /openapi/v1.json` sirve el contrato en el perfil de desarrollo de la API.
-- [Swagger UI](http://127.0.0.1:5182/swagger/) muestra el contrato y permite probar rutas en desarrollo. Para empezar, abre **Health**, elige una ruta **GET** y pulsa **Try it out** y **Execute**.
+- Swagger UI ([arranque integrado](http://127.0.0.1:5284/swagger/) o [API separada](http://127.0.0.1:5182/swagger/)) muestra el contrato y permite probar rutas en desarrollo. Para empezar, abre **Health**, elige una ruta **GET** y pulsa **Try it out** y **Execute**.
 - `& 'C:\Program Files\PostgreSQL\18\bin\pg_isready.exe' -h 127.0.0.1 -p 5432` comprueba PostgreSQL directamente.
 
 Si cambia el contrato, compila y regenera los tipos de TypeScript.
@@ -146,23 +168,19 @@ pnpm --dir web build
 
 Alcance y referencia en [PLAN.md](PLAN.md). Resultados en [PROGRESO.md](PROGRESO.md).
 
-## Primer parcial de Práctica Interna
+## Arquitectura y operación
 
-La entrega está identificada por la etiqueta [parcial1-khypupyme2-v1](https://github.com/Ramiro-sakv/khypupyme-2-0/tree/parcial1-khypupyme2-v1). El [registro de verificación](docs/PARCIAL1.md) relaciona los criterios del parcial con el dossier y el código.
+La API es un monolito modular. React y TypeScript envían solicitudes a ASP.NET Core. EF Core y Npgsql permiten al servidor guardar en PostgreSQL los cambios de una operación dentro de una transacción.
 
-### Abrir la demostración en una instalación local
+Para seguir una venta, abre [las rutas comerciales](server/KhypuPyme.Api/Operaciones/RutasComerciales.cs), [el procesamiento de la solicitud](server/KhypuPyme.Api/Operaciones/EjecutarOperacion.cs) y [el registro de venta](server/KhypuPyme.Api/Ventas/RegistrarVenta.cs). Las [reglas por rubro](server/KhypuPyme.Api/Rubros) resuelven medidas, lotes, variantes y series.
 
-Completa la preparación de Windows de arriba. Las credenciales y el buzón se generan en tu equipo. Ejecuta en PowerShell:
+El [arranque del piloto de la laptop](scripts/pilot/Start-Laptop.ps1) requiere una instalación publicada y configuración cifrada del operador. [PILOTO.md](PILOTO.md) conserva instrucciones de empaquetado y del despliegue alternativo con Render. Para el piloto público actual se utiliza Cloudflare Tunnel.
 
-```powershell
-dotnet build KhypuPyme.slnx -c Release --no-restore
-pnpm --dir web build
-.\scripts\Start-Api.ps1 -Port 5284 -IncludeWeb
-```
+## Referencias históricas
 
-Abre [KhypuPyme 2.0 en el puerto 5284](http://127.0.0.1:5284/). Si quieres comprobar la conexión, visita [Estado de PostgreSQL](http://127.0.0.1:5284/api/v1/health/database) y busca el estado **available**. Si el puerto está ocupado, elige otro puerto libre y usa la nueva dirección. Mantén abierta la terminal mientras usas la app y pulsa Ctrl+C al terminar.
+### Primer parcial · Sicomoro
 
-### Cargar datos ficticios y repetir los casos
+[Versión del primer parcial](https://github.com/Ramiro-sakv/khypupyme-2-0/tree/parcial1-khypupyme2-v1) · [Casos CA-01 y CA-02](docs/PARCIAL1.md)
 
 1. Registra una cuenta nueva con un correo terminado en **@example.test**. Usa el código del buzón local, ingresa y crea **Sicomoro · Demostración** con rubro **Maderas y barraca** y medidas en pulgadas y pies. Activa la prueba desde el plan.
 2. Abre Caja con **Bs 1.000**. En Inventario → Catálogo, crea **Tabla seca**, especie **Pino**, con tarifas de **Bs 8**, **Bs 9** y **Bs 10** por pie tablar según el largo. Puedes dejar el código vacío para que se genere.
