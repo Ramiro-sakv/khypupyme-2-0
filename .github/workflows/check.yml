@@ -3,7 +3,7 @@ name: Revisar KhypuPyme
 on:
   pull_request:
   push:
-    branches: [main, 'codex/**']
+    branches: [main, 'codex/**', 'RamiPau/**']
   workflow_dispatch:
 
 permissions:

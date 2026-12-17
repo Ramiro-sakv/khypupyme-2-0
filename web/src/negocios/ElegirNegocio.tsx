@@ -44,6 +44,10 @@ export function SelectorNegocio({ industries, last, select, create, accountId }:
     evento.preventDefault();
     setSearch(consulta.trim());
     setPage(1);
+    recargarLista();
+  }
+
+  function recargarLista() {
     setData(null);
     setError("");
     setRefresh((valor) => valor + 1);
@@ -89,6 +93,7 @@ export function SelectorNegocio({ industries, last, select, create, accountId }:
         <Boton variant="secondary" icon="search" type="submit" disabled={openingId !== null}>Buscar</Boton>
       </form>
       {error && <Aviso tone="error">{error}</Aviso>}
+      {error && !data && <Boton variant="secondary" onClick={recargarLista}>Reintentar búsqueda</Boton>}
       {!data && !error && <Aviso>Cargando negocios…</Aviso>}
       {data?.items.length === 0 && <EstadoVacio icon="shops" title={search ? "Sin coincidencias" : "Todavía no tienes negocios"}>
         {search ? "Prueba con otro nombre." : "Cuando crees un negocio aparecerá aquí."}

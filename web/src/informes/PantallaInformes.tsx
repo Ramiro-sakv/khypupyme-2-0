@@ -13,6 +13,7 @@ export function PantallaInformes({ business: negocio, practice }: { business: st
   const [pdfError, setPdfError] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [errorPeriodo, setErrorPeriodo] = useState("");
   const [period, setPeriod] = useState("");
   const data = useDatosComerciales<Report>("/report?" + period);
   const report = data.data;
@@ -28,16 +29,27 @@ export function PantallaInformes({ business: negocio, practice }: { business: st
     <Tarjeta>
       <form className="inline-actions report-range" onSubmit={(evento) => {
         evento.preventDefault();
+        if (from && to) {
+          const dias = (Date.parse(to) - Date.parse(from)) / 86_400_000;
+          if (dias < 0 || dias >= 366) {
+            setErrorPeriodo(dias < 0
+              ? "La fecha inicial debe ser igual o anterior a la fecha final."
+              : "Elige hasta 366 días, contando ambas fechas.");
+            return;
+          }
+        }
+        setErrorPeriodo("");
         const parameters = new URLSearchParams();
         if (from) parameters.set("from", from);
         if (to) parameters.set("to", to);
         setPeriod(parameters.toString());
         data.reload();
       }}>
-        <CampoTexto label="Desde" type="date" value={from} onChange={(evento) => setFrom(evento.target.value)} />
-        <CampoTexto label="Hasta" type="date" value={to} onChange={(evento) => setTo(evento.target.value)} />
+        <CampoTexto label="Desde" type="date" value={from} onChange={(evento) => { setFrom(evento.target.value); setErrorPeriodo(""); }} />
+        <CampoTexto label="Hasta" type="date" value={to} onChange={(evento) => { setTo(evento.target.value); setErrorPeriodo(""); }} />
         <Boton type="submit">Consultar periodo</Boton>
       </form>
+      {errorPeriodo && <Aviso tone="error">{errorPeriodo}</Aviso>}
       {report && <p>{etiquetaFecha(report.from)} al {etiquetaFecha(report.to)} · Hora de Bolivia</p>}
     </Tarjeta>
     {!report ? <EstadoCarga {...data} /> : <>

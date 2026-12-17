@@ -1,5 +1,6 @@
 // Muestra ayuda por rubro, ejemplos y accesos al recorrido correspondiente.
 
+import { AyudaRapida } from "./AyudaRapida";
 import { useState } from "react";
 import { Icono } from "../interfaz/Icono";
 import { Aviso, Boton, Tarjeta, CampoTexto } from "../interfaz/Controles";
@@ -37,6 +38,7 @@ export function AyudaNegocio({ industry, units: unidades, navigate, readOnly }: 
       <span className="workspace-business-icon"><Icono name="help" /></span>
       <div><h1 tabIndex={-1}>Ayuda</h1><p>{guide.title}</p></div>
     </header>
+    <AyudaRapida navegar={navigate} />
     <Tarjeta className="help-guide">
       <h2>Cómo trabajar en este rubro</h2>
       <ol>
